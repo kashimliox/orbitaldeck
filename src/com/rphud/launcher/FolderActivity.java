@@ -61,7 +61,7 @@ public class FolderActivity extends ListActivity {
                 row.setBackgroundColor(Color.parseColor("#061820"));
 
                 ImageView icon = new ImageView(FolderActivity.this);
-                android.graphics.Bitmap bmp = Core.icon(FolderActivity.this,
+                android.graphics.Bitmap bmp = Core.displayIcon(FolderActivity.this,
                         getItem(position).pkg, 96);
                 if (bmp != null) icon.setImageBitmap(bmp);
                 row.addView(icon, new LinearLayout.LayoutParams(64, 64));

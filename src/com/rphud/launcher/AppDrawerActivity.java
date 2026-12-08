@@ -63,7 +63,7 @@ public class AppDrawerActivity extends ListActivity {
                 row.setBackgroundColor(Color.parseColor("#061820"));
 
                 ImageView icon = new ImageView(AppDrawerActivity.this);
-                android.graphics.Bitmap bmp = Core.icon(AppDrawerActivity.this,
+                android.graphics.Bitmap bmp = Core.displayIcon(AppDrawerActivity.this,
                         getItem(position).pkg, 96);
                 if (bmp != null) icon.setImageBitmap(bmp);
                 row.addView(icon, new LinearLayout.LayoutParams(72, 72));

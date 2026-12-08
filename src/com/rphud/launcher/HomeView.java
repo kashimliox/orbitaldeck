@@ -632,8 +632,10 @@ public class HomeView extends View {
                 if (appear >= 0.999f && !isPressed) drawCurrent(c, path, i);
 
                 float iconSize = Math.min(76 * s, r.height() * 0.42f);
-                drawSlotIcon(c, slot, r.centerX() - iconSize / 2f,
-                        r.top + r.height() * 0.18f, iconSize, appear);
+                float ix = r.centerX() - iconSize / 2f;
+                float iy = r.top + r.height() * 0.18f;
+                drawIconPlate(c, ix - 7 * s, iy - 7 * s, iconSize + 14 * s, appear);
+                drawSlotIcon(c, slot, ix, iy, iconSize, appear);
 
                 if (layout.labels) {
                     text.setTextAlign(Paint.Align.CENTER);
@@ -746,6 +748,19 @@ public class HomeView extends View {
         drawSlotIcon(c, slot, x, y, size, 1f);
     }
 
+    /** Shared HUD plate behind every icon so all apps read as one system. */
+    private void drawIconPlate(Canvas c, float x, float y, float size, float alpha) {
+        Path plate = cutCorner(new RectF(x, y, x + size, y + size), size * 0.16f);
+        fill.setStyle(Paint.Style.FILL);
+        fill.setColor(withAlpha(0x4D08191F, alpha));
+        c.drawPath(plate, fill);
+        stroke.setStyle(Paint.Style.STROKE);
+        stroke.setPathEffect(null);
+        stroke.setStrokeWidth(Math.max(1f, 1.3f * s));
+        stroke.setColor(withAlpha(0x7A63E7FF, alpha));
+        c.drawPath(plate, stroke);
+    }
+
     private void drawSlotIcon(Canvas c, Core.Slot slot, float x, float y, float size,
                               float alpha) {
         int layer = -1;
@@ -755,7 +770,7 @@ public class HomeView extends View {
         }
         boolean drawn = false;
         if ("app".equals(slot.type)) {
-            Bitmap bmp = Core.icon(getContext(), slot.value, (int) Math.max(1, size * 1.6f));
+            Bitmap bmp = Core.displayIcon(getContext(), slot.value, (int) Math.max(1, size * 1.6f));
             if (bmp != null) {
                 c.drawBitmap(bmp, null, new RectF(x, y, x + size, y + size), null);
                 drawn = true;

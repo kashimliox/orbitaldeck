@@ -7,6 +7,9 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.ColorMatrix;
+import android.graphics.ColorMatrixColorFilter;
+import android.graphics.Paint;
 import android.graphics.drawable.Drawable;
 
 import org.json.JSONArray;
@@ -47,11 +50,56 @@ public final class Core {
 
     private static List<App> apps;
     private static final Map<String, Bitmap> icons = new HashMap<>();
+    private static final Map<String, Bitmap> monoIcons = new HashMap<>();
 
     public static void invalidate() {
         apps = null;
         icons.clear();
+        monoIcons.clear();
         folderCache.clear();
+    }
+
+    /** HUD icon treatment: monochrome cyan line-art instead of the original artwork. */
+    public static boolean hudIcons(Context c) {
+        return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getBoolean("hud_icons", true);
+    }
+
+    public static void setHudIcons(Context c, boolean on) {
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putBoolean("hud_icons", on).apply();
+    }
+
+    /** Icon as displayed by the launcher (HUD style when enabled). */
+    public static Bitmap displayIcon(Context c, String pkg, int sizePx) {
+        return hudIcons(c) ? iconMono(c, pkg, sizePx) : icon(c, pkg, sizePx);
+    }
+
+    /** Real icon converted to a monochrome cyan glyph, cached per package and size. */
+    public static Bitmap iconMono(Context c, String pkg, int sizePx) {
+        String key = "m:" + pkg + "@" + sizePx;
+        Bitmap cached = monoIcons.get(key);
+        if (cached != null) return cached;
+        Bitmap src = icon(c, pkg, sizePx);
+        if (src == null) return null;
+        Bitmap out = Bitmap.createBitmap(src.getWidth(), src.getHeight(),
+                Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(out);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        ColorMatrix cm = new ColorMatrix();
+        cm.setSaturation(0f);
+        // map luminance into the HUD cyan ramp, keeping the source alpha
+        ColorMatrix tint = new ColorMatrix(new float[]{
+                0.26f, 0.26f, 0.26f, 0f, 26f,
+                0.56f, 0.56f, 0.56f, 0f, 62f,
+                0.66f, 0.66f, 0.66f, 0f, 78f,
+                0f, 0f, 0f, 0.96f, 0f
+        });
+        cm.postConcat(tint);
+        p.setColorFilter(new ColorMatrixColorFilter(cm));
+        canvas.drawBitmap(src, 0, 0, p);
+        monoIcons.put(key, out);
+        return out;
     }
 
     public static List<App> apps(Context c) {

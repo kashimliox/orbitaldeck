@@ -50,6 +50,7 @@ public class SettingsActivity extends ListActivity {
         if (mode == ROOT) {
             rows.add("Grid: " + layout.cols + " x " + layout.rows);
             rows.add("Show app labels: " + (layout.labels ? "ON" : "OFF"));
+            rows.add("HUD monochrome icons: " + (Core.hudIcons(this) ? "ON" : "OFF"));
             rows.add("Emulator folder: " + count("emu") + " apps");
             rows.add("Software folder: " + count("soft") + " apps");
             rows.add("Edit emulator folder");
@@ -101,21 +102,26 @@ public class SettingsActivity extends ListActivity {
                 Core.save(this, layout);
                 rebuild();
                 break;
-            case 4:
-                mode = FOLDER_PICK;
-                folderId = "emu";
+            case 2:
+                Core.setHudIcons(this, !Core.hudIcons(this));
+                Core.invalidate();
                 rebuild();
                 break;
             case 5:
                 mode = FOLDER_PICK;
-                folderId = "soft";
+                folderId = "emu";
                 rebuild();
                 break;
             case 6:
-                Core.invalidate();
+                mode = FOLDER_PICK;
+                folderId = "soft";
                 rebuild();
                 break;
             case 7:
+                Core.invalidate();
+                rebuild();
+                break;
+            case 8:
                 new AlertDialog.Builder(this)
                         .setTitle("Reset layout?")
                         .setMessage("Home screen and folders will return to defaults.")

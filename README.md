@@ -85,6 +85,17 @@ corner brackets, side tick scales, telemetry captions and a glowing 24-hour
 clock. All elements scale from a 1920×1080 design space, so the interface
 remains proportional on other 16:9 panels.
 
+### Icon treatment
+
+Every installed application is rendered with two layers: a shared cut-corner HUD
+plate and the application's own artwork converted to a monochrome cyan ramp by a
+colour matrix. The result is a uniform icon system in which applications remain
+recognisable without introducing foreign palettes into the deck.
+
+The conversion is cached per package and size, and can be switched off in
+Settings (`HUD monochrome icons`), in which case the original artwork is drawn
+instead.
+
 ### Motion
 
 The shell is animated at a target of 30 fps, suspended whenever the window is
