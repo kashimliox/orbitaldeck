@@ -20,6 +20,11 @@ import java.util.List;
 
 public class HomeActivity extends Activity implements HomeView.Host {
 
+    @Override
+    protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(Lang.wrap(base));
+    }
+
     private final Handler handler = new Handler(Looper.getMainLooper());
     private HomeView view;
     private Core.Layout layout;
@@ -35,6 +40,7 @@ public class HomeActivity extends Activity implements HomeView.Host {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,
                 WindowManager.LayoutParams.FLAG_FULLSCREEN);

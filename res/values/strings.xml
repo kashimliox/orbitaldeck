@@ -4,6 +4,8 @@
     <string name="apps">Applications</string>
     <string name="folder">Folder</string>
     <string name="settings">OrbitalDeck settings</string>
+
+    <!-- main menus -->
     <string name="action_open">Open</string>
     <string name="action_info">App info</string>
     <string name="action_remove">Remove from home</string>
@@ -12,4 +14,59 @@
     <string name="action_settings">OrbitalDeck settings</string>
     <string name="folder_emulators">EMULATOR ARCHIVE</string>
     <string name="folder_software">SOFTWARE ARCHIVE</string>
+    <string name="not_installed">Not installed: %1$s</string>
+
+    <!-- home screen labels -->
+    <string name="label_emulators">EMULATORS</string>
+    <string name="label_soft">SOFT</string>
+    <string name="label_power">POWER</string>
+    <string name="hud_local">LOCAL</string>
+    <string name="hud_title">ORBITAL DECK // NAV-07</string>
+    <string name="hud_subtitle">LOCAL NODE / STANDBY</string>
+    <string name="hud_uplink">UPLINK / SECURE</string>
+    <string name="hud_link">LINK 98.4%</string>
+    <string name="hud_eyebrow">DEEP SPACE / DECK 07</string>
+    <string name="hud_sector">SECTOR 07</string>
+    <string name="hud_sys">SYS 98.4</string>
+    <string name="hud_temp">CORE TEMP 41.2 C</string>
+    <string name="hud_gravity">GRAVITY LOCK / ON</string>
+    <string name="hud_power">AUX PWR 87.0%</string>
+    <string name="hud_thermal">THERMAL MARGIN / NOMINAL</string>
+
+    <!-- drawer / folder -->
+    <string name="drawer_title">APPLICATION ARCHIVE</string>
+    <string name="drawer_search">Search applications</string>
+
+    <!-- settings -->
+    <string name="set_grid">Grid: %1$d × %2$d</string>
+    <string name="set_labels">Show app labels: %1$s</string>
+    <string name="set_icons">HUD monochrome icons: %1$s</string>
+    <string name="set_hue">Accent hue: %1$d°</string>
+    <string name="set_folder">%1$s: %2$d apps</string>
+    <string name="set_emulators">Emulator folder</string>
+    <string name="set_software">Software folder</string>
+    <string name="set_edit_emu">Edit emulator folder</string>
+    <string name="set_edit_soft">Edit software folder</string>
+    <string name="set_refresh">Refresh application list</string>
+    <string name="set_reset">Reset layout to defaults</string>
+    <string name="set_language">Language: %1$s</string>
+    <string name="set_on">ON</string>
+    <string name="set_off">OFF</string>
+    <string name="set_pick_hint">Tap to add or remove (%1$s)</string>
+
+    <!-- dialogs -->
+    <string name="dlg_reset_title">Reset layout?</string>
+    <string name="dlg_reset_msg">Home screen and folders will return to defaults.</string>
+    <string name="dlg_reset_ok">Reset</string>
+    <string name="dlg_cancel">Cancel</string>
+    <string name="dlg_apply">Apply</string>
+    <string name="hue_title">Accent colour</string>
+    <string name="hue_value">Hue %1$d°   ACCENT #%2$s</string>
+
+    <!-- language -->
+    <string name="lang_system">System</string>
+    <string name="lang_en">English</string>
+    <string name="lang_zh">简体中文</string>
+    <string name="lang_title">Language</string>
+    <string name="lang_restart">Interface language changed. Reopening settings.</string>
 </resources>

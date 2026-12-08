@@ -21,6 +21,11 @@ import java.util.List;
 /** App drawer: search + alphabetical list with real icons. */
 public class AppDrawerActivity extends ListActivity {
 
+    @Override
+    protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(Lang.wrap(base));
+    }
+
     private final List<Core.App> shown = new ArrayList<>();
     private ArrayAdapter<Core.App> adapter;
 
@@ -34,14 +39,14 @@ public class AppDrawerActivity extends ListActivity {
         root.setBackgroundColor(Color.parseColor("#02070B"));
 
         TextView title = new TextView(this);
-        title.setText("APPLICATION ARCHIVE");
+        title.setText(R.string.drawer_title);
         title.setTextColor(Color.parseColor("#63E7FF"));
         title.setTextSize(20);
         title.setPadding(36, 26, 36, 8);
         root.addView(title);
 
         EditText search = new EditText(this);
-        search.setHint("Search apps");
+        search.setHint(R.string.drawer_search);
         search.setTextColor(Color.parseColor("#E0FAFF"));
         search.setHintTextColor(Color.parseColor("#5A7C88"));
         search.setBackgroundColor(Color.parseColor("#061820"));

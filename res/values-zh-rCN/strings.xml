@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">OrbitalDeck</string>
+    <string name="apps">应用列表</string>
+    <string name="folder">文件夹</string>
+    <string name="settings">OrbitalDeck 设置</string>
+
+    <!-- 主菜单 -->
+    <string name="action_open">打开</string>
+    <string name="action_info">应用信息</string>
+    <string name="action_remove">从桌面移除</string>
+    <string name="action_add_app">添加应用</string>
+    <string name="action_all_apps">应用列表</string>
+    <string name="action_settings">OrbitalDeck 设置</string>
+    <string name="folder_emulators">模拟器归档</string>
+    <string name="folder_software">软件归档</string>
+    <string name="not_installed">未安装：%1$s</string>
+
+    <!-- 桌面文字 -->
+    <string name="label_emulators">模拟器</string>
+    <string name="label_soft">软件</string>
+    <string name="label_power">电源</string>
+    <string name="hud_local">本地</string>
+    <string name="hud_title">轨道甲板 // NAV-07</string>
+    <string name="hud_subtitle">本地节点 / 待机</string>
+    <string name="hud_uplink">上行链路 / 加密</string>
+    <string name="hud_link">链路 98.4%</string>
+    <string name="hud_eyebrow">深空 / 甲板 07</string>
+    <string name="hud_sector">扇区 07</string>
+    <string name="hud_sys">系统 98.4</string>
+    <string name="hud_temp">核心温度 41.2 度</string>
+    <string name="hud_gravity">重力锁定 / 开</string>
+    <string name="hud_power">辅助电源 87.0%</string>
+    <string name="hud_thermal">散热裕度 / 正常</string>
+
+    <!-- 抽屉 / 文件夹 -->
+    <string name="drawer_title">应用归档</string>
+    <string name="drawer_search">搜索应用</string>
+
+    <!-- 设置 -->
+    <string name="set_grid">网格：%1$d × %2$d</string>
+    <string name="set_labels">显示应用名称：%1$s</string>
+    <string name="set_icons">单色图标：%1$s</string>
+    <string name="set_hue">主题色相：%1$d°</string>
+    <string name="set_folder">%1$s：%2$d 个应用</string>
+    <string name="set_emulators">模拟器文件夹</string>
+    <string name="set_software">软件文件夹</string>
+    <string name="set_edit_emu">编辑模拟器文件夹</string>
+    <string name="set_edit_soft">编辑软件文件夹</string>
+    <string name="set_refresh">刷新应用列表</string>
+    <string name="set_reset">恢复默认布局</string>
+    <string name="set_language">语言：%1$s</string>
+    <string name="set_on">开</string>
+    <string name="set_off">关</string>
+    <string name="set_pick_hint">点击添加或移除（%1$s）</string>
+
+    <!-- 对话框 -->
+    <string name="dlg_reset_title">恢复默认布局？</string>
+    <string name="dlg_reset_msg">桌面与文件夹内容将恢复为初始状态。</string>
+    <string name="dlg_reset_ok">恢复</string>
+    <string name="dlg_cancel">取消</string>
+    <string name="dlg_apply">应用</string>
+    <string name="hue_title">主题色相</string>
+    <string name="hue_value">色相 %1$d°   主题色 #%2$s</string>
+
+    <!-- 语言 -->
+    <string name="lang_system">跟随系统</string>
+    <string name="lang_en">English</string>
+    <string name="lang_zh">简体中文</string>
+    <string name="lang_title">语言</string>
+    <string name="lang_restart">界面语言已切换，正在重新打开设置。</string>
+</resources>

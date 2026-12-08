@@ -24,12 +24,18 @@ import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.SeekBar;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /** Launcher settings: grid, labels, folder membership, reset. */
 public class SettingsActivity extends ListActivity {
+
+    @Override
+    protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(Lang.wrap(base));
+    }
 
     private static final int ROOT = 0;
     private static final int FOLDER_PICK = 1;
@@ -61,18 +67,19 @@ public class SettingsActivity extends ListActivity {
     private void rebuild() {
         rows.clear();
         if (mode == ROOT) {
-            rows.add("Grid: " + layout.cols + " x " + layout.rows);
-            rows.add("Show app labels: " + (layout.labels ? "ON" : "OFF"));
-            rows.add("HUD monochrome icons: " + (Core.hudIcons(this) ? "ON" : "OFF"));
-            rows.add("Accent hue: " + Math.round(Core.hue(this)) + "\u00B0");
-            rows.add("Emulator folder: " + count("emu") + " apps");
-            rows.add("Software folder: " + count("soft") + " apps");
-            rows.add("Edit emulator folder");
-            rows.add("Edit software folder");
-            rows.add("Refresh app list");
-            rows.add("Reset layout to defaults");
+            rows.add(getString(R.string.set_grid, layout.cols, layout.rows));
+            rows.add(getString(R.string.set_labels, getString(layout.labels ? R.string.set_on : R.string.set_off)));
+            rows.add(getString(R.string.set_icons, getString(Core.hudIcons(this) ? R.string.set_on : R.string.set_off)));
+            rows.add(getString(R.string.set_hue, Math.round(Core.hue(this))));
+            rows.add(getString(R.string.set_folder, getString(R.string.set_emulators), count("emu")));
+            rows.add(getString(R.string.set_folder, getString(R.string.set_software), count("soft")));
+            rows.add(getString(R.string.set_edit_emu));
+            rows.add(getString(R.string.set_edit_soft));
+            rows.add(getString(R.string.set_refresh));
+            rows.add(getString(R.string.set_language, Lang.displayName(this)));
+            rows.add(getString(R.string.set_reset));
         } else {
-            rows.add("Tap to add / remove  (" + ("emu".equals(folderId) ? "EMULATORS" : "SOFTWARE") + ")");
+            rows.add(getString(R.string.set_pick_hint, getString("emu".equals(folderId) ? R.string.folder_emulators : R.string.folder_software)));
             List<String> current = layout.folders.get(folderId);
             if (current == null) current = new ArrayList<>();
             for (Core.App a : Core.apps(this)) {
@@ -139,10 +146,13 @@ public class SettingsActivity extends ListActivity {
                 rebuild();
                 break;
             case 9:
+                showLanguagePicker();
+                break;
+            case 10:
                 new AlertDialog.Builder(this)
-                        .setTitle("Reset layout?")
-                        .setMessage("Home screen and folders will return to defaults.")
-                        .setPositiveButton("Reset", new DialogInterface.OnClickListener() {
+                        .setTitle(R.string.dlg_reset_title)
+                        .setMessage(R.string.dlg_reset_msg)
+                        .setPositiveButton(R.string.dlg_reset_ok, new DialogInterface.OnClickListener() {
                             @Override
                             public void onClick(DialogInterface d, int which) {
                                 Core.Layout def = Core.defaults(SettingsActivity.this);
@@ -151,12 +161,34 @@ public class SettingsActivity extends ListActivity {
                                 rebuild();
                             }
                         })
-                        .setNegativeButton("Cancel", null)
+                        .setNegativeButton(R.string.dlg_cancel, null)
                         .show();
                 break;
             default:
                 break;
         }
+    }
+
+    /** System / English / 简体中文, applied immediately by recreating the activity. */
+    private void showLanguagePicker() {
+        final String[] tags = {Lang.SYSTEM, "en", "zh-CN"};
+        final String[] names = new String[]{
+                getString(R.string.lang_system),
+                getString(R.string.lang_en),
+                getString(R.string.lang_zh)
+        };
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.lang_title)
+                .setItems(names, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        Lang.setTag(SettingsActivity.this, tags[which]);
+                        Toast.makeText(SettingsActivity.this,
+                                R.string.lang_restart, Toast.LENGTH_SHORT).show();
+                        recreate();
+                    }
+                })
+                .show();
     }
 
     /** Spectrum slider: drag to shift the entire HUD palette live. */
@@ -213,9 +245,9 @@ public class SettingsActivity extends ListActivity {
 
         apply.run();
         new AlertDialog.Builder(this)
-                .setTitle("Accent colour")
+                .setTitle(R.string.hue_title)
                 .setView(box)
-                .setPositiveButton("Apply", new DialogInterface.OnClickListener() {
+                .setPositiveButton(R.string.dlg_apply, new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface d, int which) {
                         Core.setHue(SettingsActivity.this, bar.getProgress());
@@ -229,7 +261,7 @@ public class SettingsActivity extends ListActivity {
                         rebuild();
                     }
                 })
-                .setNegativeButton("Cancel", new DialogInterface.OnClickListener() {
+                .setNegativeButton(R.string.dlg_cancel, new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface d, int which) {
                         rebuild();

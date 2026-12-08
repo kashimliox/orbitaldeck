@@ -92,6 +92,17 @@ corner brackets, side tick scales, telemetry captions and a glowing 24-hour
 clock. All elements scale from a 1920×1080 design space, so the interface
 remains proportional on other 16:9 panels.
 
+### Interface language
+
+The launcher ships with English and Simplified Chinese. Settings → `Language`
+offers *System*, *English* and *简体中文*; the choice is stored per app and
+applied through `attachBaseContext`, so every screen — home chrome, menus,
+drawer, folders and settings — switches without restarting the process.
+
+All user-visible strings live in `res/values/strings.xml` (English) and
+`res/values-zh-rCN/strings.xml` (Chinese); adding a translation only requires
+another `values-<locale>` directory and one entry in `Lang`.
+
 ### Accent colour
 
 The whole deck is driven by a single hue. Settings → `Accent hue` opens a

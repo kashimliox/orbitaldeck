@@ -20,6 +20,11 @@ import java.util.List;
 /** Folder contents; long-press edits membership. */
 public class FolderActivity extends ListActivity {
 
+    @Override
+    protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(Lang.wrap(base));
+    }
+
     public static final String EXTRA_FOLDER = "folder";
 
     private String folderId;
@@ -39,7 +44,7 @@ public class FolderActivity extends ListActivity {
         root.setBackgroundColor(Color.parseColor("#02070B"));
 
         TextView title = new TextView(this);
-        title.setText("emu".equals(folderId) ? "EMULATOR ARCHIVE" : "SOFTWARE ARCHIVE");
+        title.setText("emu".equals(folderId) ? R.string.folder_emulators : R.string.folder_software);
         title.setTextColor(Color.parseColor("#63E7FF"));
         title.setTextSize(20);
         title.setPadding(36, 26, 36, 8);

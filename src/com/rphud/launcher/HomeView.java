@@ -579,11 +579,11 @@ public class HomeView extends View {
         text.setStyle(Paint.Style.FILL);
         text.setTextAlign(Paint.Align.LEFT);
 
-        drawSpaced(c, "ORBITAL DECK // NAV-07", 96 * s, 96 * s, 26 * s, 4 * s, PALE);
-        drawSpaced(c, "LOCAL NODE / STANDBY", 96 * s, 134 * s, 22 * s, 3 * s, MUTED);
-        drawSpaced(c, "UPLINK / SECURE", 1448 * s, 96 * s, 22 * s, 3 * s, MUTED);
-        drawSpaced(c, "LINK 98.4%", 1448 * s, 134 * s, 26 * s, 3 * s, CYAN);
-        drawSpaced(c, "DEEP SPACE / DECK 07", 96 * s, 228 * s, 22 * s, 6 * s, PALE);
+        drawSpaced(c, getContext().getString(R.string.hud_title), 96 * s, 96 * s, 26 * s, 4 * s, PALE);
+        drawSpaced(c, getContext().getString(R.string.hud_subtitle), 96 * s, 134 * s, 22 * s, 3 * s, MUTED);
+        drawSpaced(c, getContext().getString(R.string.hud_uplink), 1448 * s, 96 * s, 22 * s, 3 * s, MUTED);
+        drawSpaced(c, getContext().getString(R.string.hud_link), 1448 * s, 134 * s, 26 * s, 3 * s, CYAN);
+        drawSpaced(c, getContext().getString(R.string.hud_eyebrow), 96 * s, 228 * s, 22 * s, 6 * s, PALE);
 
         text.setTextSize(132 * s);
         text.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
@@ -600,16 +600,16 @@ public class HomeView extends View {
         float cw = text.measureText(clock);
         text.setTextSize(24 * s);
         text.setColor(MUTED);
-        c.drawText("LOCAL", 92 * s + cw - 8 * s, 350 * s, text);
+        c.drawText(getContext().getString(R.string.hud_local), 92 * s + cw - 8 * s, 350 * s, text);
 
         drawSpaced(c, date, 96 * s, 446 * s, 26 * s, 2 * s, MUTED);
-        drawSpaced(c, "SECTOR 07", 96 * s, 196 * s, 22 * s, 4 * s, AMBER);
-        drawSpaced(c, "SYS 98.4", 1640 * s, 196 * s, 22 * s, 4 * s, AMBER);
+        drawSpaced(c, getContext().getString(R.string.hud_sector), 96 * s, 196 * s, 22 * s, 4 * s, AMBER);
+        drawSpaced(c, getContext().getString(R.string.hud_sys), 1640 * s, 196 * s, 22 * s, 4 * s, AMBER);
 
-        drawSpaced(c, "CORE TEMP 41.2 C", 96 * s, 936 * s, 22 * s, 3 * s, CYAN);
-        drawSpaced(c, "GRAVITY LOCK / ON", 96 * s, 972 * s, 19 * s, 2 * s, MUTED);
-        drawSpaced(c, "AUX PWR 87.0%", 1392 * s, 936 * s, 22 * s, 3 * s, CYAN);
-        drawSpaced(c, "THERMAL MARGIN / NOMINAL", 1310 * s, 972 * s, 19 * s, 2 * s, MUTED);
+        drawSpaced(c, getContext().getString(R.string.hud_temp), 96 * s, 936 * s, 22 * s, 3 * s, CYAN);
+        drawSpaced(c, getContext().getString(R.string.hud_gravity), 96 * s, 972 * s, 19 * s, 2 * s, MUTED);
+        drawSpaced(c, getContext().getString(R.string.hud_power), 1392 * s, 936 * s, 22 * s, 3 * s, CYAN);
+        drawSpaced(c, getContext().getString(R.string.hud_thermal), 1310 * s, 972 * s, 19 * s, 2 * s, MUTED);
     }
 
     private void drawSpaced(Canvas c, String str, float x, float y, float size,
@@ -881,7 +881,7 @@ public class HomeView extends View {
         if ("folder".equals(slot.type)) {
             return "emu".equals(slot.value) ? "EMULATORS" : "SOFT";
         }
-        if ("power".equals(slot.type)) return "POWER";
+        if ("power".equals(slot.type)) return getContext().getString(R.string.label_power);
         return "";
     }
 
