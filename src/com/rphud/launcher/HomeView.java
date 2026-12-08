@@ -1059,10 +1059,14 @@ public class HomeView extends View {
         Core.save(getContext(), layout);
     }
 
-    private void snapTo(final int target, float startOffset) {
-        final float start = startOffset;
-        ValueAnimator anim = ValueAnimator.ofFloat(start, target > page ? -w : w);
-        anim.setDuration(180);
+    private void snapTo(final int target) {
+        float end = target > page ? -w : w;
+        float start = pageOffset;
+        float dist = Math.abs(end - start);
+        long dur = (long) Math.max(110, 210 * (dist / Math.max(1f, (float) w)));
+        ValueAnimator anim = ValueAnimator.ofFloat(start, end);
+        anim.setDuration(dur);
+        anim.setInterpolator(new DecelerateInterpolator(1.7f));
         anim.addUpdateListener(a -> {
             pageOffset = (float) a.getAnimatedValue();
             invalidate();
@@ -1083,9 +1087,11 @@ public class HomeView extends View {
 
     private void snapBack() {
         if (pageOffset == 0) return;
+        float dist = Math.abs(pageOffset);
+        long dur = (long) Math.max(90, 170 * (dist / Math.max(1f, (float) w)));
         ValueAnimator anim = ValueAnimator.ofFloat(pageOffset, 0f);
-        anim.setDuration(160);
-        anim.setInterpolator(new DecelerateInterpolator());
+        anim.setDuration(dur);
+        anim.setInterpolator(new DecelerateInterpolator(1.5f));
         anim.addUpdateListener(a -> {
             pageOffset = (float) a.getAnimatedValue();
             invalidate();
