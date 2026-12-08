@@ -9,6 +9,11 @@
   the battery page
 - `POWER` now renders a HUD power glyph that follows the accent hue
 
+### Process
+
+- Release notes are now bilingual (Chinese + English); the rule and the
+  publishing script live in `docs/RELEASING.md` and `tools/release.ps1`
+
 ## v1.0.5 — 2026-12-08
 
 ### Added

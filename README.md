@@ -27,7 +27,7 @@ general.
 *Retroid Pocket Flip 2, default cyan accent: HUD chrome, live telemetry,
 pages and dock.*
 
-**Documentation:** [User manual](docs/manual.md) · [中文手册](docs/manual.zh-CN.md) · [Changelog](CHANGELOG.md)
+**Documentation:** [User manual](docs/manual.md) · [中文手册](docs/manual.zh-CN.md) · [Changelog](CHANGELOG.md) · [Releasing](docs/RELEASING.md)
 
 ---
 

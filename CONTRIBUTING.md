@@ -49,6 +49,12 @@ expected to preserve the following constraints:
    change that affects rendering.
 5. Open a pull request describing the problem and the approach.
 
+## Release notes
+
+Release bodies must be bilingual (Simplified Chinese first, then English) and
+list the same changes in both halves. See [docs/RELEASING.md](docs/RELEASING.md)
+for the template and the publishing script.
+
 ## Reporting issues
 
 Include the following where applicable:

@@ -21,7 +21,7 @@ OrbitalDeck 是一个完整的桌面替代方案，围绕一个核心想法构�
 
 *Retroid Pocket Flip 2 实机，默认青色主题：HUD 边框、实时遥测、分页与 Dock。*
 
-**文档：** [用户手册](docs/manual.zh-CN.md) · [English manual](docs/manual.md) · [更新日志](CHANGELOG.md)
+**文档：** [用户手册](docs/manual.zh-CN.md) · [English manual](docs/manual.md) · [更新日志](CHANGELOG.md) · [发布流程](docs/RELEASING.md)
 
 ---
 
