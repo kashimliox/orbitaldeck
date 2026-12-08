@@ -50,36 +50,29 @@ adb uninstall com.rphud.launcher
 
 ## 2. Screen layout
 
-```
-┌──────────────────────────────────────────────────────────────┐
-│  ORBITAL DECK // NAV-07                    MODEL    MEMORY   │
-│  LOCAL NODE / STANDBY              [9-dot] [gear]            │
-│                                                              │
-│  DEEP SPACE / DECK 07                                        │
-│  SECTOR 07            18:42      LOCAL        SYS          │
-│                       2026.12.08 / MON                       │
-│                                                              │
-│   ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐                │
-│   │ GAME   │ │ STREAM │ │EMULATOR│ │LIBRARY │                │
-│   └────────┘ └────────┘ └────────┘ └────────┘                │
-│   ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐                │
-│   │BROWSER │ │  SOFT  │ │ SYSTEM │ │ POWER  │                │
-│   └────────┘ └────────┘ └────────┘ └────────┘                │
-│                                                              │
-│  CPU LOAD xx%                          BATTERY xx%            │
-│  POWER STATE / CHARGING                BATTERY TEMP xx.x C    │
-│                                                              │
-│                    ● ○ ○        [dock: 4 icons]              │
-└──────────────────────────────────────────────────────────────┘
-```
+![Home screen](home.png)
+
+*Home screen: HUD chrome in the top and bottom margins, the 4×2 grid in the
+middle, page dots and the four-slot dock along the bottom.*
 
 Two controls live in the top-right corner at all times:
 
 - **9-dot button** — open the application drawer
 - **gear button** — open settings
 
----
+![Application drawer](drawer.png)
 
+*Application drawer: every launchable package, with live search.*
+
+![Settings](settings.png)
+
+*Settings: grid, labels, icons, accent hue, folders, language and reset.*
+
+![Folder](folder.png)
+
+*Folder contents — here the emulator archive.*
+
+---
 ## 3. Gestures
 
 | Gesture | Action |
