@@ -24,15 +24,8 @@
     <string name="hud_title">ORBITAL DECK // NAV-07</string>
     <string name="hud_subtitle">LOCAL NODE / STANDBY</string>
     <string name="hud_uplink">UPLINK / SECURE</string>
-    <string name="hud_link">LINK 98.4%</string>
     <string name="hud_eyebrow">DEEP SPACE / DECK 07</string>
     <string name="hud_sector">SECTOR 07</string>
-    <string name="hud_sys">SYS 98.4</string>
-    <string name="hud_temp">CORE TEMP 41.2 C</string>
-    <string name="hud_gravity">GRAVITY LOCK / ON</string>
-    <string name="hud_power">AUX PWR 87.0%</string>
-    <string name="hud_thermal">THERMAL MARGIN / NOMINAL</string>
-
     <!-- drawer / folder -->
     <string name="drawer_title">APPLICATION ARCHIVE</string>
     <string name="drawer_search">Search applications</string>
@@ -69,4 +62,14 @@
     <string name="lang_zh">简体中文</string>
     <string name="lang_title">Language</string>
     <string name="lang_restart">Interface language changed. Reopening settings.</string>
+    <!-- real telemetry -->
+    <string name="tel_charging">CHARGING</string>
+    <string name="tel_on_battery">ON BATTERY</string>
+    <string name="hud_thermal">BATTERY TEMP</string>
+    <string name="hud_temp">CPU LOAD</string>
+    <string name="hud_power">BATTERY</string>
+    <string name="hud_link">MEM USED</string>
+    <string name="hud_gravity">POWER STATE</string>
+    <string name="hud_sys">DEVICE</string>
+    <string name="hud_uptime">UPTIME</string>
 </resources>

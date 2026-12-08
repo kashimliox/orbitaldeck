@@ -48,7 +48,7 @@
 
         <activity
             android:name=".SettingsActivity"
-            android:exported="false"
+            android:exported="true"
             android:label="@string/settings" />
     </application>
 </manifest>

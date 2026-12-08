@@ -92,6 +92,23 @@ corner brackets, side tick scales, telemetry captions and a glowing 24-hour
 clock. All elements scale from a 1920×1080 design space, so the interface
 remains proportional on other 16:9 panels.
 
+### Live telemetry
+
+The HUD readouts show real device state, refreshed every five seconds:
+
+| Field | Source |
+|---|---|
+| Battery level | `BatteryManager` capacity property |
+| Power state | `ACTION_BATTERY_CHANGED` plugged extra |
+| Battery temperature | `EXTRA_TEMPERATURE` (tenths of °C) |
+| CPU load | delta of `/proc/stat` between samples |
+| Memory used | `/proc/meminfo` (total − available) |
+| Device name | `Build.MODEL` |
+
+SoC thermal zones under `/sys/class/thermal` are usually unreadable for
+unprivileged apps, so battery temperature is reported instead and labelled
+accordingly. Fields that cannot be read fall back to `--`.
+
 ### Interface language
 
 The launcher ships with English and Simplified Chinese. Settings → `Language`

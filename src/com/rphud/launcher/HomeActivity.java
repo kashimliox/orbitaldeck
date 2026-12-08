@@ -32,8 +32,13 @@ public class HomeActivity extends Activity implements HomeView.Host {
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
-            if (view != null) view.refreshClock();
-            handler.postDelayed(this, 15000L);
+            // real telemetry first, then repaint the HUD readouts
+            Telemetry.read(HomeActivity.this);
+
+            if (view != null) {
+                view.refreshClock();
+            }
+            handler.postDelayed(this, 5000L);
         }
     };
 
@@ -46,6 +51,7 @@ public class HomeActivity extends Activity implements HomeView.Host {
                 WindowManager.LayoutParams.FLAG_FULLSCREEN);
         layout = Core.load(this);
         Core.syncInstalled(this, layout);
+        Telemetry.read(this);
         view = new HomeView(this, this);
         setContentView(view);
     }

@@ -68,6 +68,8 @@ public class HomeView extends View {
     private final List<RectF> tileRects = new ArrayList<>();
     private final List<RectF> dockRects = new ArrayList<>();
     private final List<RectF> dotRects = new ArrayList<>();
+    private final RectF gearRect = new RectF();
+    private final RectF drawerRect = new RectF();
 
     private float pageOffset = 0f;
     private boolean swiping = false;
@@ -75,6 +77,7 @@ public class HomeView extends View {
     private long downAt = 0L, lastAt = 0L;
     private float lastX = 0f, vx = 0f;
     private int pressed = -1;
+    private int cornerHit = 0;
     private boolean longFired = false;
 
     private boolean dragging = false;
@@ -282,6 +285,10 @@ public class HomeView extends View {
             dotRects.add(new RectF(cx - 8 * s, dotY - 8 * s, cx + 8 * s, dotY + 8 * s));
         }
 
+        // persistent corner controls: settings (gear) and app drawer
+        gearRect.set(w - 150 * s, 30 * s, w - 86 * s, 94 * s);
+        drawerRect.set(w - 246 * s, 30 * s, w - 182 * s, 94 * s);
+
         // cached tile outlines (used for the travelling current effect)
         tilePaths.clear();
         for (RectF r : tileRects) {
@@ -426,6 +433,7 @@ public class HomeView extends View {
 
         drawDock(canvas);
         drawDots(canvas);
+        drawCornerButtons(canvas);
 
         if (dragging) {
             Core.Slot slot = slotAt(dragPage, dragIndex, dragDock);
@@ -581,8 +589,9 @@ public class HomeView extends View {
 
         drawSpaced(c, getContext().getString(R.string.hud_title), 96 * s, 96 * s, 26 * s, 4 * s, PALE);
         drawSpaced(c, getContext().getString(R.string.hud_subtitle), 96 * s, 134 * s, 22 * s, 3 * s, MUTED);
-        drawSpaced(c, getContext().getString(R.string.hud_uplink), 1448 * s, 96 * s, 22 * s, 3 * s, MUTED);
-        drawSpaced(c, getContext().getString(R.string.hud_link), 1448 * s, 134 * s, 26 * s, 3 * s, CYAN);
+        drawSpaced(c, Telemetry.deviceName(), 1448 * s, 96 * s, 22 * s, 3 * s, MUTED);
+        drawSpaced(c, getContext().getString(R.string.hud_link) + " " + Telemetry.memory(getContext()),
+                1448 * s, 134 * s, 26 * s, 3 * s, CYAN);
         drawSpaced(c, getContext().getString(R.string.hud_eyebrow), 96 * s, 228 * s, 22 * s, 6 * s, PALE);
 
         text.setTextSize(132 * s);
@@ -606,10 +615,15 @@ public class HomeView extends View {
         drawSpaced(c, getContext().getString(R.string.hud_sector), 96 * s, 196 * s, 22 * s, 4 * s, AMBER);
         drawSpaced(c, getContext().getString(R.string.hud_sys), 1640 * s, 196 * s, 22 * s, 4 * s, AMBER);
 
-        drawSpaced(c, getContext().getString(R.string.hud_temp), 96 * s, 936 * s, 22 * s, 3 * s, CYAN);
-        drawSpaced(c, getContext().getString(R.string.hud_gravity), 96 * s, 972 * s, 19 * s, 2 * s, MUTED);
-        drawSpaced(c, getContext().getString(R.string.hud_power), 1392 * s, 936 * s, 22 * s, 3 * s, CYAN);
-        drawSpaced(c, getContext().getString(R.string.hud_thermal), 1310 * s, 972 * s, 19 * s, 2 * s, MUTED);
+        drawSpaced(c, getContext().getString(R.string.hud_temp) + " " + Telemetry.cpu(getContext()),
+                96 * s, 936 * s, 22 * s, 3 * s, CYAN);
+        drawSpaced(c, getContext().getString(R.string.hud_gravity) + " / "
+                        + Telemetry.chargingLabel(getContext()),
+                96 * s, 972 * s, 19 * s, 2 * s, MUTED);
+        drawSpaced(c, getContext().getString(R.string.hud_power) + " " + Telemetry.battery(getContext()),
+                1392 * s, 936 * s, 22 * s, 3 * s, CYAN);
+        drawSpaced(c, getContext().getString(R.string.hud_thermal) + " " + Telemetry.temp(getContext()),
+                1310 * s, 972 * s, 19 * s, 2 * s, MUTED);
     }
 
     private void drawSpaced(Canvas c, String str, float x, float y, float size,
@@ -763,6 +777,38 @@ public class HomeView extends View {
         }
     }
 
+    /** Always-visible gear and drawer buttons in the top-right corner. */
+    private void drawCornerButtons(Canvas c) {
+        drawCornerButton(c, gearRect, true);
+        drawCornerButton(c, drawerRect, false);
+    }
+
+    private void drawCornerButton(Canvas c, RectF r, boolean gear) {
+        Path plate = cutCorner(r, 10 * s);
+        fill.setStyle(Paint.Style.FILL);
+        fill.setColor(0x6610242B);
+        c.drawPath(plate, fill);
+        stroke.setStyle(Paint.Style.STROKE);
+        stroke.setPathEffect(null);
+        stroke.setStrokeWidth(Math.max(1.2f, 1.8f * s));
+        stroke.setColor(withAlpha(CYAN, 0.55f));
+        c.drawPath(plate, stroke);
+
+        float cx = r.centerX(), cy = r.centerY(), size = r.width() * 0.52f;
+        if (gear) {
+            drawGlyph(c, 6, cx, cy, size);
+        } else {
+            // 3x3 dot grid = application drawer
+            float gap = size * 0.24f;
+            for (int i = -1; i <= 1; i++) {
+                for (int j = -1; j <= 1; j++) {
+                    fill.setColor(withAlpha(PALE, 0.85f));
+                    c.drawCircle(cx + i * gap, cy + j * gap, size * 0.075f, fill);
+                }
+            }
+        }
+    }
+
     private void drawDots(Canvas c) {
         fill.setStyle(Paint.Style.FILL);
         float pulse = 0.5f + 0.5f * (float) Math.sin(animT * 2.6f);
@@ -848,6 +894,18 @@ public class HomeView extends View {
             c.drawLine(cx, cy - h * 0.9f, cx, cy - h * 0.05f, p);
             return;
         }
+        if (kind == 6) {
+            // gear: hub plus eight teeth
+            c.drawCircle(cx, cy, h * 0.34f, p);
+            for (int i = 0; i < 8; i++) {
+                double a = Math.PI * i / 4.0;
+                c.drawLine(cx + (float) Math.cos(a) * h * 0.5f,
+                        cy + (float) Math.sin(a) * h * 0.5f,
+                        cx + (float) Math.cos(a) * h * 0.86f,
+                        cy + (float) Math.sin(a) * h * 0.86f, p);
+            }
+            return;
+        }
         // default hex
         Path hex = new Path();
         for (int i = 0; i < 6; i++) {
@@ -922,7 +980,13 @@ public class HomeView extends View {
                 lastX = downX;
                 lastAt = downAt;
                 vx = 0f;
-                pressed = hitTile(downX, downY);
+                cornerHit = 0;
+                if (gearRect.contains(downX, downY)) {
+                    cornerHit = 1;
+                } else if (drawerRect.contains(downX, downY)) {
+                    cornerHit = 2;
+                }
+                pressed = cornerHit > 0 ? -1 : hitTile(downX, downY);
                 boolean onDock = false;
                 if (pressed < 0) {
                     int dockHit = hitDock(downX, downY);
@@ -994,6 +1058,16 @@ public class HomeView extends View {
                     dropAt(e.getX(), e.getY());
                     dragging = false;
                     invalidate();
+                    return true;
+                }
+                if (cornerHit == 1) {
+                    cornerHit = 0;
+                    host.openSettings();
+                    return true;
+                }
+                if (cornerHit == 2) {
+                    cornerHit = 0;
+                    host.openDrawer();
                     return true;
                 }
                 if (swiping) {
