@@ -23,6 +23,13 @@ general.
 
 ![OrbitalDeck home screen](docs/screenshot.png)
 
+*Captured on a Retroid Pocket Flip 2 running an earlier build. The live
+telemetry readouts, accent colour and language selection described below are
+newer than this capture; see [docs/manual.md](docs/manual.md) for the current
+layout.*
+
+**Documentation:** [User manual](docs/manual.md) · [中文手册](docs/manual.zh-CN.md)
+
 ---
 
 ## 1. Characteristics
@@ -62,6 +69,26 @@ classes, which keeps both the APK and the build pipeline small and auditable.
   is edited in Settings. Newly installed applications are classified and filed
   automatically.
 - **Dock.** Four fixed slots, reorderable by drag, each with its own menu.
+- **Corner controls.** Persistent gear and drawer buttons in the top-right, so
+  the settings are always one tap away.
+
+### Personalisation
+
+- **Accent hue** — one spectrum slider shifts every colour in the deck
+- **HUD icons** — every application tinted to a single accent, with a switch to
+  restore the original artwork
+- **Interface language** — System / English / 简体中文, applied per screen
+- **Grid and labels** — five grid presets and a label toggle
+
+### Live device data
+
+- Battery percentage and charging state
+- Battery temperature in °C
+- CPU utilisation sampled from `/proc/stat`
+- Memory usage from `/proc/meminfo`
+- Device model in the header
+
+Values refresh every five seconds and fall back to `--` when unavailable.
 
 ### Navigation
 
@@ -82,8 +109,12 @@ package id, with live filtering as the query is typed.
 
 ### Settings
 
-Grid dimensions, label visibility, folder membership (checkbox list of all
-installed applications), application-list refresh and full layout reset.
+Grid dimensions, label visibility, HUD icon toggle, accent hue, folder
+membership (checkbox list of all installed applications), application-list
+refresh, interface language and full layout reset.
+
+Two always-visible corner buttons open the drawer and the settings, so nothing
+depends on remembering a gesture.
 
 ### Visual system
 
@@ -237,14 +268,17 @@ official release. The `keystore/` directory is git-ignored — never commit it.
 ```
 src/com/rphud/launcher/
   Core.java               application repository, icon cache, JSON layout store,
-                          folder classification, install-time synchronisation
+                          folder classification, install-time synchronisation,
+                          hue-derived palette
+  Telemetry.java          battery, temperature, CPU and memory sampling
+  Lang.java               interface language resolution and context wrapping
   HomeView.java           canvas home screen: background, clock, grid, dock,
-                          paging, drag and drop, gesture dispatch
+                          paging, drag and drop, gestures, motion layers
   HomeActivity.java       fullscreen host, system-bar handling, context menus,
                           slot read/write
   AppDrawerActivity.java  application list with live search
   FolderActivity.java     folder contents
-  SettingsActivity.java   grid, labels, folder editing, reset
+  SettingsActivity.java   grid, labels, icons, hue, language, folders, reset
 ```
 
 Layout is serialised as JSON and stored under the `hud_launcher` preferences
@@ -281,9 +315,16 @@ input injection and screenshot comparison:
 - page switching, drawer and settings gestures
 - long-press menus and drag-to-reorder
 - grid reconfiguration and persistence across restart
+- accent hue resolution across the full 360° range
+- string resolution in both locales (`ORBITAL DECK` / `轨道甲板`)
+- live telemetry matched against `dumpsys battery` (level 100 %, 26.2 °C)
 
 Rendering was additionally checked against the reference design for luminance
 distribution and HUD accent coverage.
+
+The screenshot in this README predates the telemetry, hue and language work —
+those were verified through logs and resource dumps while the device panel was
+unavailable, and the capture will be refreshed on the next open-lid session.
 
 ---
 
