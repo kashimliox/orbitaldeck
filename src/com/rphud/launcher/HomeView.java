@@ -72,6 +72,8 @@ public class HomeView extends View {
     private float pageOffset = 0f;
     private boolean swiping = false;
     private float downX, downY;
+    private long downAt = 0L, lastAt = 0L;
+    private float lastX = 0f, vx = 0f;
     private int pressed = -1;
     private boolean longFired = false;
 
@@ -379,7 +381,8 @@ public class HomeView extends View {
         }
 
         // background is a View layer (see onSizeChanged); only dynamic content is redrawn
-        drawDynamicLayer(canvas);
+        boolean fast = swiping || pageOffset != 0f || dragging;
+        drawDynamicLayer(canvas, fast);
 
         canvas.save();
         canvas.translate(pageOffset * 0.10f, 0);
@@ -387,12 +390,12 @@ public class HomeView extends View {
         canvas.restore();
 
         if (pageOffset == 0f) {
-            drawPage(canvas, page, 0f);
+            drawPage(canvas, page, 0f, false);
         } else {
-            drawPage(canvas, page, pageOffset);
+            drawPage(canvas, page, pageOffset, false);
             int neighbor = pageOffset > 0 ? page - 1 : page + 1;
             if (neighbor >= 0 && neighbor < layout.pages.size()) {
-                drawPage(canvas, neighbor, pageOffset + (pageOffset > 0 ? -w : w));
+                drawPage(canvas, neighbor, pageOffset + (pageOffset > 0 ? -w : w), true);
             }
         }
 
@@ -411,7 +414,8 @@ public class HomeView extends View {
 
         drawFlash(canvas);
 
-        if (animationOn) postInvalidateDelayed(FRAME_MS);
+        // keep gestures at ~60 fps, idle at a cheaper rate
+        if (animationOn) postInvalidateDelayed(fast ? 16 : FRAME_MS);
     }
 
     public void setAnimating(boolean on) {
@@ -436,8 +440,13 @@ public class HomeView extends View {
 
     // ---------------- dynamic layer ----------------
 
-    private void drawDynamicLayer(Canvas c) {
+    private void drawDynamicLayer(Canvas c, boolean fast) {
         float t = animT;
+        if (fast) {
+            // during gestures skip every decorative layer: frames must stay under budget
+            drawPagePulse(c, t);
+            return;
+        }
         if (glowBmp != null) {
             int a = (int) (58 + 30 * (0.5f + 0.5f * Math.sin(animT * 0.8f)));
             glowPaint.setAlpha(Math.min(255, a));
@@ -590,7 +599,7 @@ public class HomeView extends View {
         }
     }
 
-    private void drawPage(Canvas c, int pageIndex, float offset) {
+    private void drawPage(Canvas c, int pageIndex, float offset, boolean simplified) {
         if (pageIndex < 0 || pageIndex >= layout.pages.size()) return;
         c.save();
         c.translate(offset, 0);
@@ -628,7 +637,7 @@ public class HomeView extends View {
             stroke.setColor(withAlpha(strokeColor, appear));
             c.drawPath(path, stroke);
 
-            if (slot != null && !slot.isEmpty()) {
+            if (slot != null && !slot.isEmpty() && !simplified) {
                 if (appear >= 0.999f && !isPressed) drawCurrent(c, path, i);
 
                 float iconSize = Math.min(76 * s, r.height() * 0.42f);
@@ -656,6 +665,7 @@ public class HomeView extends View {
     /** A bright segment travelling along a tile outline. */
     private void drawCurrent(Canvas c, Path path, int index) {
         if (tileMeasures == null || index >= tileMeasures.length) return;
+        if (swiping || pageOffset != 0f) return;  // skip edge currents while pages slide
         if ((index + frameNo) % 2 != 0) return;   // alternate tiles: halves the cost
         PathMeasure measure = tileMeasures[index];
         float len = tileLens[index];
@@ -763,16 +773,13 @@ public class HomeView extends View {
 
     private void drawSlotIcon(Canvas c, Core.Slot slot, float x, float y, float size,
                               float alpha) {
-        int layer = -1;
-        if (alpha < 0.999f) {
-            layer = c.saveLayerAlpha(x - 2, y - 2, x + size + 2, y + size + 2,
-                    (int) (255 * Math.max(0f, Math.min(1f, alpha))));
-        }
+        int a = (int) (255 * Math.max(0f, Math.min(1f, alpha)));
         boolean drawn = false;
         if ("app".equals(slot.type)) {
             Bitmap bmp = Core.displayIcon(getContext(), slot.value, (int) Math.max(1, size * 1.6f));
             if (bmp != null) {
-                c.drawBitmap(bmp, null, new RectF(x, y, x + size, y + size), null);
+                iconPaint.setAlpha(a);
+                c.drawBitmap(bmp, null, new RectF(x, y, x + size, y + size), iconPaint);
                 drawn = true;
             }
         }
@@ -782,9 +789,11 @@ public class HomeView extends View {
             else if ("folder".equals(slot.type)) kind = 3;
             else if ("power".equals(slot.type)) kind = 7;
             else kind = 15;
+            int keep = stroke.getAlpha();
+            stroke.setAlpha(a);
             drawGlyph(c, kind, x + size / 2f, y + size / 2f, size * 0.8f);
+            stroke.setAlpha(keep);
         }
-        if (layer >= 0) c.restoreToCount(layer);
     }
 
     private void drawGlyph(Canvas c, int kind, float cx, float cy, float size) {
@@ -792,7 +801,8 @@ public class HomeView extends View {
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(Math.max(1.4f, size * 0.07f));
         p.setStrokeCap(Paint.Cap.ROUND);
-        p.setColor(0xFFDBF7FF);
+        // keep whatever alpha the caller set on the paint
+        p.setColor((p.getColor() & 0xFF000000) | 0x00DBF7FF);
         float h = size / 2f;
         if (kind == 3) {
             Path f = new Path();
@@ -883,6 +893,10 @@ public class HomeView extends View {
             case MotionEvent.ACTION_DOWN: {
                 downX = e.getX();
                 downY = e.getY();
+                downAt = SystemClock.uptimeMillis();
+                lastX = downX;
+                lastAt = downAt;
+                vx = 0f;
                 pressed = hitTile(downX, downY);
                 boolean onDock = false;
                 if (pressed < 0) {
@@ -907,6 +921,13 @@ public class HomeView extends View {
             case MotionEvent.ACTION_MOVE: {
                 float dx = e.getX() - downX;
                 float dy = e.getY() - downY;
+                long now = SystemClock.uptimeMillis();
+                if (now > lastAt) {
+                    float inst = (e.getX() - lastX) / (float) (now - lastAt) * 1000f;
+                    vx = vx * 0.65f + inst * 0.35f;
+                    lastX = e.getX();
+                    lastAt = now;
+                }
                 if (dragging) {
                     dragX = e.getX();
                     dragY = e.getY();
@@ -916,16 +937,17 @@ public class HomeView extends View {
                     invalidate();
                     return true;
                 }
-                if (!swiping && Math.abs(dx) > 30 * s && Math.abs(dx) > Math.abs(dy) * 1.4f) {
+                if (!swiping && Math.abs(dx) > 18 * s && Math.abs(dx) > Math.abs(dy) * 1.25f) {
                     swiping = true;
                     ui.removeCallbacks(longPress);
                     if (pressed >= 0) pressed = -1;
                 }
                 if (swiping) {
-                    pageOffset = dx;
-                    if ((page == 0 && dx > 0) || (page == layout.pages.size() - 1 && dx < 0)) {
-                        pageOffset = dx * 0.35f;
-                    }
+                    float raw = dx;
+                    boolean atStart = page == 0 && raw > 0;
+                    boolean atEnd = page >= layout.pages.size() - 1 && raw < 0;
+                    // rubber-band at the ends instead of a hard stop
+                    pageOffset = (atStart || atEnd) ? raw * 0.32f : raw;
                     invalidate();
                     return true;
                 }
@@ -951,14 +973,16 @@ public class HomeView extends View {
                 }
                 if (swiping) {
                     float dx = e.getX() - downX;
-                    if (Math.abs(dx) > w * 0.18f) {
-                        if (dx < 0 && page < layout.pages.size() - 1) {
-                            snapTo(page + 1, -w);
-                        } else if (dx > 0 && page > 0) {
-                            snapTo(page - 1, w);
-                        } else {
-                            snapBack();
-                        }
+                    float dist = Math.abs(dx);
+                    float speed = Math.abs(vx);
+                    // commit the page if the drag is long enough OR the fling is fast enough
+                    boolean fling = speed > 950f * s && dist > 40 * s;
+                    boolean far = dist > w * 0.14f;
+                    boolean forward = dx < 0;
+                    boolean canFwd = page < layout.pages.size() - 1;
+                    boolean canBack = page > 0;
+                    if ((far || fling) && ((forward && canFwd) || (!forward && canBack))) {
+                        snapTo(forward ? page + 1 : page - 1);
                     } else {
                         snapBack();
                     }
@@ -1078,7 +1102,6 @@ public class HomeView extends View {
                 pageOffset = 0;
                 pageShownAt = animT;
                 pagePulseAt = animT;
-                buildGeometry();
                 invalidate();
             }
         });
@@ -1104,7 +1127,6 @@ public class HomeView extends View {
         pageOffset = 0;
         pageShownAt = animT;
         pagePulseAt = animT;
-        buildGeometry();
         invalidate();
     }
 
