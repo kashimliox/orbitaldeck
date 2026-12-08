@@ -251,6 +251,7 @@ public class SettingsActivity extends ListActivity {
                     @Override
                     public void onClick(DialogInterface d, int which) {
                         Core.setHue(SettingsActivity.this, bar.getProgress());
+                        IconSwitcher.sync(SettingsActivity.this);
                         rebuild();
                     }
                 })
@@ -258,6 +259,7 @@ public class SettingsActivity extends ListActivity {
                     @Override
                     public void onClick(DialogInterface d, int which) {
                         Core.setHue(SettingsActivity.this, Core.DEFAULT_HUE);
+                        IconSwitcher.sync(SettingsActivity.this);
                         rebuild();
                     }
                 })

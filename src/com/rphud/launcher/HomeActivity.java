@@ -52,6 +52,7 @@ public class HomeActivity extends Activity implements HomeView.Host {
         layout = Core.load(this);
         Core.syncInstalled(this, layout);
         Telemetry.read(this);
+        IconSwitcher.sync(this);
         view = new HomeView(this, this);
         setContentView(view);
     }
