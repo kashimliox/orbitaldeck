@@ -23,10 +23,8 @@ general.
 
 ![OrbitalDeck home screen](docs/screenshot.png)
 
-*Captured on a Retroid Pocket Flip 2 running an earlier build. The live
-telemetry readouts, accent colour and language selection described below are
-newer than this capture; see [docs/manual.md](docs/manual.md) for the current
-layout.*
+*Retroid Pocket Flip 2, default cyan accent: HUD chrome, live telemetry,
+pages and dock.*
 
 **Documentation:** [User manual](docs/manual.md) · [中文手册](docs/manual.zh-CN.md)
 
@@ -322,9 +320,7 @@ input injection and screenshot comparison:
 Rendering was additionally checked against the reference design for luminance
 distribution and HUD accent coverage.
 
-The screenshot in this README predates the telemetry, hue and language work —
-those were verified through logs and resource dumps while the device panel was
-unavailable, and the capture will be refreshed on the next open-lid session.
+The README screenshot is a live capture of the current build.
 
 ---
 
