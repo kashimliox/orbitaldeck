@@ -291,7 +291,8 @@ public final class Core {
         }
 
         public boolean isEmpty() {
-            return "empty".equals(type) || value == null || value.isEmpty();
+            // only a truly empty slot counts: "power" carries no value but is a real tile
+            return "empty".equals(type) || type == null || type.isEmpty();
         }
     }
 

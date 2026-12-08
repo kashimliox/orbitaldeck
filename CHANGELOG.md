@@ -41,6 +41,8 @@
 - `ListActivity` screens crashed on launch because the custom layout was missing
   `android.R.id.list`
 - Settings and drawer entries rendered without an icon
+- The POWER tile was treated as an empty slot (its value is blank), so it drew
+  no icon and opened the empty-slot menu instead of the battery page
 - CPU load showed `--` on the first frame because `/proc/stat` needs two samples
 
 ### Known limitations

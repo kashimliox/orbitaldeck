@@ -451,6 +451,10 @@ public class HomeView extends View {
         if (animationOn) postInvalidateDelayed(fast ? 16 : FRAME_MS);
     }
 
+    public int currentPage() {
+        return page;
+    }
+
     public void setAnimating(boolean on) {
         animationOn = on;
         lastFrameMs = 0;
@@ -889,9 +893,23 @@ public class HomeView extends View {
             return;
         }
         if (kind == 7) {
-            RectF arc = new RectF(cx - h * 0.75f, cy - h * 0.75f, cx + h * 0.75f, cy + h * 0.75f);
-            c.drawArc(arc, -60, 300, false, p);
-            c.drawLine(cx, cy - h * 0.9f, cx, cy - h * 0.05f, p);
+            // power: outer containment ring, power symbol and two charge ticks
+            int keepColor = p.getColor();
+            p.setStrokeWidth(Math.max(1f, size * 0.035f));
+            p.setColor((keepColor & 0x00FFFFFF) | 0x55000000);
+            c.drawCircle(cx, cy, h * 0.94f, p);
+
+            p.setStrokeWidth(Math.max(1.6f, size * 0.075f));
+            p.setColor(keepColor);
+            RectF arc = new RectF(cx - h * 0.60f, cy - h * 0.60f, cx + h * 0.60f, cy + h * 0.60f);
+            c.drawArc(arc, -58, 296, false, p);
+            c.drawLine(cx, cy - h * 0.72f, cx, cy - h * 0.06f, p);
+
+            p.setStrokeWidth(Math.max(1.2f, size * 0.05f));
+            p.setColor((keepColor & 0x00FFFFFF) | 0x99000000);
+            c.drawLine(cx - h * 0.86f, cy + h * 0.36f, cx - h * 0.66f, cy + h * 0.36f, p);
+            c.drawLine(cx + h * 0.66f, cy + h * 0.36f, cx + h * 0.86f, cy + h * 0.36f, p);
+            p.setColor(keepColor);
             return;
         }
         if (kind == 6) {
