@@ -10,7 +10,7 @@
 
 Download the latest APK from
 [**Releases**](https://github.com/kashimliox/orbitaldeck/releases/latest) — current
-version **1.0.5**.
+version **1.0.6**.
 
 OrbitalDeck is a complete home-screen replacement built around a single idea:
 the system shell should feel like the cockpit of a spacecraft, not a phone

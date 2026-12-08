@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.0.6 — 2026-12-08
+
+### Fixed
+
+- The `POWER` tile on the home screen was treated as an empty slot because its
+  value is blank, so it drew no icon and opened the empty-slot menu instead of
+  the battery page
+- `POWER` now renders a HUD power glyph that follows the accent hue
+
 ## v1.0.5 — 2026-12-08
 
 ### Added
