@@ -9,7 +9,8 @@
 [![minSdk](https://img.shields.io/badge/minSdk-26-63E7FF)](#build)
 
 Download the latest APK from
-[**Releases**](https://github.com/kashimliox/orbitaldeck/releases/latest).
+[**Releases**](https://github.com/kashimliox/orbitaldeck/releases/latest) — current
+version **1.0.5**.
 
 OrbitalDeck is a complete home-screen replacement built around a single idea:
 the system shell should feel like the cockpit of a spacecraft, not a phone
@@ -26,7 +27,7 @@ general.
 *Retroid Pocket Flip 2, default cyan accent: HUD chrome, live telemetry,
 pages and dock.*
 
-**Documentation:** [User manual](docs/manual.md) · [中文手册](docs/manual.zh-CN.md)
+**Documentation:** [User manual](docs/manual.md) · [中文手册](docs/manual.zh-CN.md) · [Changelog](CHANGELOG.md)
 
 ---
 

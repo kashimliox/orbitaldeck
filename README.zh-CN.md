@@ -8,7 +8,7 @@
 [![许可证](https://img.shields.io/badge/license-MIT-63E7FF)](LICENSE)
 [![minSdk](https://img.shields.io/badge/minSdk-26-63E7FF)](#三构建)
 
-最新 APK 请从 [**Releases**](https://github.com/kashimliox/orbitaldeck/releases/latest) 下载。
+最新 APK 请从 [**Releases**](https://github.com/kashimliox/orbitaldeck/releases/latest) 下载——当前版本 **1.0.5**。
 
 OrbitalDeck 是一个完整的桌面替代方案，围绕一个核心想法构建：系统外壳应当像飞船
 座舱，而不是手机菜单。背景、时钟、应用网格、文件夹、Dock 全部由单个 `Canvas`
@@ -21,7 +21,7 @@ OrbitalDeck 是一个完整的桌面替代方案，围绕一个核心想法构�
 
 *Retroid Pocket Flip 2 实机，默认青色主题：HUD 边框、实时遥测、分页与 Dock。*
 
-**文档：** [用户手册](docs/manual.zh-CN.md) · [English manual](docs/manual.md)
+**文档：** [用户手册](docs/manual.zh-CN.md) · [English manual](docs/manual.md) · [更新日志](CHANGELOG.md)
 
 ---
 
