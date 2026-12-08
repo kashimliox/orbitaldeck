@@ -84,7 +84,7 @@ public class HomeView extends View {
     private float dragX, dragY;
 
     // ---- animation state ----
-    private static final long FRAME_MS = 33;          // ~30 fps
+    private static final long FRAME_MS = 40;          // ~25 fps, leaves headroom
     private long lastFrameMs = 0;
     private float animT = 0f;                         // seconds since first frame
     private boolean animationOn = true;
@@ -107,6 +107,11 @@ public class HomeView extends View {
     private float pagePulseAt = -10f;
     private final Paint iconPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float[] posTan = new float[2];
+    private Bitmap clockGlowBmp;
+    private String clockGlowKey = "";
+    private PathMeasure[] tileMeasures;
+    private float[] tileLens;
+    private int frameNo = 0;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final Runnable longPress = new Runnable() {
@@ -184,6 +189,7 @@ public class HomeView extends View {
         h = nh;
         s = w / 1920f;
         background = buildBackground(w, h);
+        setBackground(new android.graphics.drawable.BitmapDrawable(getResources(), background));
         buildAnimationAssets();
         buildGeometry();
     }
@@ -260,6 +266,13 @@ public class HomeView extends View {
         tilePaths.clear();
         for (RectF r : tileRects) {
             tilePaths.add(cutCorner(r, 20 * s));
+        }
+        tileMeasures = new PathMeasure[tilePaths.size()];
+        tileLens = new float[tilePaths.size()];
+        for (int i = 0; i < tilePaths.size(); i++) {
+            PathMeasure pm = new PathMeasure(tilePaths.get(i), false);
+            tileMeasures[i] = pm;
+            tileLens[i] = pm.getLength();
         }
     }
 
@@ -360,12 +373,12 @@ public class HomeView extends View {
         lastFrameMs = now;
         if (animationOn) {
             animT += dt;
+            frameNo++;
             if (pressT > 0f) pressT = Math.max(0f, pressT - dt * 4.5f);
             if (flashT > 0f) flashT = Math.max(0f, flashT - dt * 1.9f);
         }
 
-        if (background != null) canvas.drawBitmap(background, 0, 0, null);
-
+        // background is a View layer (see onSizeChanged); only dynamic content is redrawn
         drawDynamicLayer(canvas);
 
         canvas.save();
@@ -497,6 +510,7 @@ public class HomeView extends View {
         Paint p = fill;
         p.setStyle(Paint.Style.FILL);
         for (int i = 0; i < starX.length; i++) {
+            if (i % 2 != frameNo % 2) continue;   // alternate halves each frame
             float a = 0.35f + 0.65f * (0.5f + 0.5f * (float) Math.sin(t * starSpeed[i] + starPhase[i]));
             p.setColor(Color.argb((int) (a * 150), 190, 238, 255));
             c.drawCircle(starX[i], starY[i], starRadius[i], p);
@@ -538,14 +552,14 @@ public class HomeView extends View {
         drawSpaced(c, "DEEP SPACE / DECK 07", 96 * s, 228 * s, 22 * s, 6 * s, PALE);
 
         text.setTextSize(132 * s);
-        text.setColor(PALE);
-        int glowA = (int) (118 + 62 * (0.5f + 0.5f * Math.sin(animT * 1.15f)));
-        int layer = c.saveLayerAlpha(0, 0, w, h, glowA);
-        text.setMaskFilter(new BlurMaskFilter(9 * s, BlurMaskFilter.Blur.NORMAL));
-        text.setColor(0xCC63E7FF);
-        c.drawText(clock, 92 * s, 400 * s, text);
-        c.restoreToCount(layer);
-        text.setMaskFilter(null);
+        text.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+        int glowA = (int) (110 + 58 * (0.5f + 0.5f * Math.sin(animT * 1.15f)));
+        ensureClockGlow();
+        if (clockGlowBmp != null) {
+            text.setAlpha(Math.max(0, Math.min(255, glowA)));
+            c.drawBitmap(clockGlowBmp, 92 * s - 20 * s, 400 * s - 132 * s, text);
+            text.setAlpha(255);
+        }
         text.setColor(PALE);
         c.drawText(clock, 92 * s, 400 * s, text);
 
@@ -639,8 +653,10 @@ public class HomeView extends View {
 
     /** A bright segment travelling along a tile outline. */
     private void drawCurrent(Canvas c, Path path, int index) {
-        pathMeasure.setPath(path, false);
-        float len = pathMeasure.getLength();
+        if (tileMeasures == null || index >= tileMeasures.length) return;
+        if ((index + frameNo) % 2 != 0) return;   // alternate tiles: halves the cost
+        PathMeasure measure = tileMeasures[index];
+        float len = tileLens[index];
         if (len <= 0f) return;
         float segLen = len * 0.20f;
         float head = (animT * len * 0.42f + index * len * 0.17f) % len;
@@ -649,10 +665,10 @@ public class HomeView extends View {
         segPath.reset();
         segPath2.reset();
         if (tail <= len) {
-            pathMeasure.getSegment(head, tail, segPath, true);
+            measure.getSegment(head, tail, segPath, true);
         } else {
-            pathMeasure.getSegment(head, len, segPath, true);
-            pathMeasure.getSegment(0f, tail - len, segPath2, true);
+            measure.getSegment(head, len, segPath, true);
+            measure.getSegment(0f, tail - len, segPath2, true);
         }
 
         Paint p = stroke;
@@ -668,6 +684,28 @@ public class HomeView extends View {
         p.setColor(0xCCB8F7FF);
         c.drawPath(segPath, p);
         c.drawPath(segPath2, p);
+    }
+
+    /** Pre-render the blurred clock halo; it only changes when the minute changes. */
+    private void ensureClockGlow() {
+        if (clockGlowBmp != null && clock.equals(clockGlowKey)) return;
+        clockGlowKey = clock;
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+        p.setTextSize(132 * s);
+        float tw = p.measureText(clock);
+        int bw = (int) Math.max(2, tw + 60 * s);
+        int bh = (int) Math.max(2, 200 * s);
+        try {
+            Bitmap bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888);
+            Canvas gc = new Canvas(bmp);
+            p.setColor(0xFF63E7FF);
+            p.setMaskFilter(new BlurMaskFilter(9 * s, BlurMaskFilter.Blur.NORMAL));
+            gc.drawText(clock, 30 * s, 160 * s, p);
+            clockGlowBmp = bmp;
+        } catch (OutOfMemoryError e) {
+            clockGlowBmp = null;
+        }
     }
 
     private void drawDock(Canvas c) {
@@ -715,20 +753,23 @@ public class HomeView extends View {
             layer = c.saveLayerAlpha(x - 2, y - 2, x + size + 2, y + size + 2,
                     (int) (255 * Math.max(0f, Math.min(1f, alpha))));
         }
+        boolean drawn = false;
         if ("app".equals(slot.type)) {
             Bitmap bmp = Core.icon(getContext(), slot.value, (int) Math.max(1, size * 1.6f));
             if (bmp != null) {
                 c.drawBitmap(bmp, null, new RectF(x, y, x + size, y + size), null);
-                return;
+                drawn = true;
             }
-            drawGlyph(c, 15, x + size / 2f, y + size / 2f, size * 0.8f);
-        } else if ("folder".equals(slot.type)) {
-            drawGlyph(c, 3, x + size / 2f, y + size / 2f, size * 0.8f);
-        } else if ("power".equals(slot.type)) {
-            drawGlyph(c, 7, x + size / 2f, y + size / 2f, size * 0.8f);
-        } else {
-            drawGlyph(c, 15, x + size / 2f, y + size / 2f, size * 0.8f);
         }
+        if (!drawn) {
+            int kind;
+            if ("app".equals(slot.type)) kind = 15;
+            else if ("folder".equals(slot.type)) kind = 3;
+            else if ("power".equals(slot.type)) kind = 7;
+            else kind = 15;
+            drawGlyph(c, kind, x + size / 2f, y + size / 2f, size * 0.8f);
+        }
+        if (layer >= 0) c.restoreToCount(layer);
     }
 
     private void drawGlyph(Canvas c, int kind, float cx, float cy, float size) {
@@ -1016,6 +1057,8 @@ public class HomeView extends View {
             public void onAnimationEnd(android.animation.Animator a) {
                 page = target;
                 pageOffset = 0;
+                pageShownAt = animT;
+                pagePulseAt = animT;
                 buildGeometry();
                 invalidate();
             }
@@ -1038,6 +1081,8 @@ public class HomeView extends View {
     private void goPage(int p) {
         page = Math.max(0, Math.min(layout.pages.size() - 1, p));
         pageOffset = 0;
+        pageShownAt = animT;
+        pagePulseAt = animT;
         buildGeometry();
         invalidate();
     }
