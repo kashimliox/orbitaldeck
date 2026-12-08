@@ -4,12 +4,12 @@
 
 **A deep-space HUD launcher for handheld Android devices.**
 
-[![Latest release](https://img.shields.io/github/v/release/USER/REPO?label=download&color=63E7FF)](https://github.com/USER/REPO/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/kashimliox/orbitaldeck?label=download&color=63E7FF)](https://github.com/kashimliox/orbitaldeck/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-63E7FF)](LICENSE)
 [![minSdk](https://img.shields.io/badge/minSdk-26-63E7FF)](#build)
 
 Download the latest APK from
-[**Releases**](https://github.com/USER/REPO/releases/latest).
+[**Releases**](https://github.com/kashimliox/orbitaldeck/releases/latest).
 
 OrbitalDeck is a complete home-screen replacement built around a single idea:
 the system shell should feel like the cockpit of a spacecraft, not a phone
@@ -153,7 +153,7 @@ directory is excluded from version control. No network access is required.
 
 ## 4. Installation
 
-Download `OrbitalDeck.apk` from [Releases](https://github.com/USER/REPO/releases/latest)
+Download `OrbitalDeck.apk` from [Releases](https://github.com/kashimliox/orbitaldeck/releases/latest)
 and install it, or build locally and install:
 
 ```bash
@@ -251,3 +251,4 @@ distribution and HUD accent coverage.
 ## 8. License
 
 Released under the MIT License. See [LICENSE](LICENSE).
+

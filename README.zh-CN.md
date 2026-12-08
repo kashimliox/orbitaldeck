@@ -4,11 +4,11 @@
 
 **面向 Android 掌上设备的深空 HUD 风格桌面启动器。**
 
-[![最新版本](https://img.shields.io/github/v/release/USER/REPO?label=%E4%B8%8B%E8%BD%BD&color=63E7FF)](https://github.com/USER/REPO/releases/latest)
+[![最新版本](https://img.shields.io/github/v/release/kashimliox/orbitaldeck?label=%E4%B8%8B%E8%BD%BD&color=63E7FF)](https://github.com/kashimliox/orbitaldeck/releases/latest)
 [![许可证](https://img.shields.io/badge/license-MIT-63E7FF)](LICENSE)
 [![minSdk](https://img.shields.io/badge/minSdk-26-63E7FF)](#三构建)
 
-最新 APK 请从 [**Releases**](https://github.com/USER/REPO/releases/latest) 下载。
+最新 APK 请从 [**Releases**](https://github.com/kashimliox/orbitaldeck/releases/latest) 下载。
 
 OrbitalDeck 是一个完整的桌面替代方案，围绕一个核心想法构建：系统外壳应当像飞船
 座舱，而不是手机菜单。背景、时钟、应用网格、文件夹、Dock 全部由单个 `Canvas`
@@ -134,7 +134,7 @@ build/OrbitalDeck.apk
 
 ## 四、安装
 
-从 [Releases](https://github.com/USER/REPO/releases/latest) 下载 `OrbitalDeck.apk` 安装，
+从 [Releases](https://github.com/kashimliox/orbitaldeck/releases/latest) 下载 `OrbitalDeck.apk` 安装，
 或本地构建后安装：
 
 ```bash
@@ -224,3 +224,4 @@ src/com/rphud/launcher/
 ## 八、许可证
 
 以 MIT 许可证发布，详见 [LICENSE](LICENSE)。
+
