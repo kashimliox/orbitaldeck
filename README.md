@@ -1,1 +1,215 @@
-# orbitaldeck
+# OrbitalDeck
+
+**English** | [简体中文](README.zh-CN.md)
+
+**A deep-space HUD launcher for handheld Android devices.**
+
+OrbitalDeck is a complete home-screen replacement built around a single idea:
+the system shell should feel like the cockpit of a spacecraft, not a phone
+menu. Every surface — background, clock, application grid, folders, dock — is
+rendered procedurally on a single `Canvas`, so the launcher carries no theme
+engine, no icon-pack dependency and no widget host.
+
+It was developed and tested on a **Retroid Pocket Flip 2** (Android 13,
+1920×1080 landscape), and is designed for 16:9 Android gaming handhelds in
+general.
+
+![OrbitalDeck home screen](docs/screenshot.png)
+
+---
+
+## 1. Characteristics
+
+| Property | Value |
+|---|---|
+| Package | `com.rphud.launcher` |
+| Minimum SDK | 26 (Android 8.0) |
+| Target SDK | 33 |
+| APK size | ≈ 37 KB |
+| Runtime dependencies | none (framework APIs only) |
+| Build system | `aapt2` + `javac` + `d8` + `apksigner` |
+| Layout storage | JSON in `SharedPreferences` |
+| License | MIT |
+
+The launcher deliberately avoids AppCompat, Kotlin, Gradle and third-party
+libraries. The complete application is roughly 1,500 lines of Java across six
+classes, which keeps both the APK and the build pipeline small and auditable.
+
+---
+
+## 2. Feature set
+
+### Home screen
+
+- **Three swipeable pages.** Page 1 is user-curated; pages 2 and 3 are populated
+  automatically from the installed application set (emulators first, then
+  everything else). Page position is shown with HUD indicator dots.
+- **Configurable grid.** 4×2, 5×2, 6×2, 4×3 or 5×3, applied immediately and
+  persisted across restarts.
+- **Drag-to-reorder.** Long-press an icon to pick it up, drag to another cell and
+  release to swap the two entries.
+- **Context menus.** Long-press without dragging opens *Open / App info /
+  Remove from home*. Long-pressing an empty cell offers *Add application /
+  Applications / Settings*.
+- **Folders.** Two built-in archives — `EMULATORS` and `SOFT` — whose membership
+  is edited in Settings. Newly installed applications are classified and filed
+  automatically.
+- **Dock.** Four fixed slots, reorderable by drag, each with its own menu.
+
+### Navigation
+
+| Gesture | Result |
+|---|---|
+| Swipe left / right | Previous / next page |
+| Swipe up | Application drawer |
+| Swipe down | Settings |
+| Tap | Launch |
+| Long-press, hold | Context menu |
+| Long-press, drag | Reorder |
+| Back | Close drawer → previous page → no-op |
+
+### Application drawer
+
+A searchable list of every launchable package, matching on display name and on
+package id, with live filtering as the query is typed.
+
+### Settings
+
+Grid dimensions, label visibility, folder membership (checkbox list of all
+installed applications), application-list refresh and full layout reset.
+
+### Visual system
+
+Procedural star field, planetary horizon rim, scanline overlay, vignette, HUD
+corner brackets, side tick scales, telemetry captions and a glowing 24-hour
+clock. All elements scale from a 1920×1080 design space, so the interface
+remains proportional on other 16:9 panels.
+
+### Motion
+
+The shell is animated at a target of 30 fps, suspended whenever the window is
+not visible:
+
+- counter-rotating dashed ring and radar spoke behind the application grid
+- a slow vertical scan band sweeping the panel
+- twinkling star field and flowing side tick scales
+- breathing clock halo, horizon glow and active page dot
+- press feedback: tiles scale down and their frame brightens
+- launch flash: a short cyan pulse before an application opens
+
+---
+
+## 3. Build
+
+### Requirements
+
+- JDK 17 or newer (`JAVA_HOME`, or an Android Studio installation)
+- Android SDK containing `platforms;android-34` and `build-tools;35.0.0`
+  (`ANDROID_SDK_ROOT` / `ANDROID_HOME`, or a standard install location)
+
+### Command
+
+```powershell
+pwsh -NoProfile -File build.ps1
+```
+
+The script resolves the JDK and SDK, compiles resources and sources, dexes,
+aligns and signs the package. Output:
+
+```
+build/OrbitalDeck.apk
+```
+
+On first run a local signing key is generated at `keystore/debug.keystore`; the
+directory is excluded from version control. No network access is required.
+
+### Manual steps performed by the script
+
+1. `aapt2 compile` — compile `res/` into a resource archive
+2. `aapt2 link` — link resources against `AndroidManifest.xml`, emit `R.java`
+3. `javac` — compile application sources and generated resources
+4. `d8` — dex, minimum API 26
+5. `zipalign` + `apksigner` — align and sign
+
+---
+
+## 4. Installation
+
+```bash
+adb install -r build/OrbitalDeck.apk
+adb shell cmd package set-home-activity com.rphud.launcher/.HomeActivity
+adb shell input keyevent KEYCODE_HOME
+```
+
+Return to the stock launcher:
+
+```bash
+adb shell cmd package set-home-activity com.android.launcher3/.uioverrides.QuickstepLauncher
+```
+
+Remove:
+
+```bash
+adb uninstall com.rphud.launcher
+```
+
+---
+
+## 5. Architecture
+
+```
+src/com/rphud/launcher/
+  Core.java               application repository, icon cache, JSON layout store,
+                          folder classification, install-time synchronisation
+  HomeView.java           canvas home screen: background, clock, grid, dock,
+                          paging, drag and drop, gesture dispatch
+  HomeActivity.java       fullscreen host, system-bar handling, context menus,
+                          slot read/write
+  AppDrawerActivity.java  application list with live search
+  FolderActivity.java     folder contents
+  SettingsActivity.java   grid, labels, folder editing, reset
+```
+
+Layout is serialised as JSON and stored under the `hud_launcher` preferences
+file (`layout_v1` key). The model is intentionally flat — a list of pages, each
+a list of slots, plus a dock list and a folder map — so that backup, migration
+and external tooling remain straightforward.
+
+---
+
+## 6. Roadmap
+
+The following items are known gaps rather than defects, listed in the order they
+are expected to be addressed:
+
+1. Cross-page drag and drop
+2. Manual page creation, deletion and reordering
+3. Home-screen widget host
+4. Launcher-side icon pack support (Apex `appfilter.xml`)
+5. Layout export and import
+6. Responsive layout for portrait and non-16:9 panels
+
+Contributions targeting any of these are welcome; see
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+---
+
+## 7. Verification status
+
+Validated on hardware (Retroid Pocket Flip 2, Android 13) through automated
+input injection and screenshot comparison:
+
+- installation, first launch, and survival of process restarts
+- application launch from grid, folder and drawer
+- page switching, drawer and settings gestures
+- long-press menus and drag-to-reorder
+- grid reconfiguration and persistence across restart
+
+Rendering was additionally checked against the reference design for luminance
+distribution and HUD accent coverage.
+
+---
+
+## 8. License
+
+Released under the MIT License. See [LICENSE](LICENSE).

@@ -1,0 +1,1002 @@
+package com.rphud.launcher;
+
+import android.animation.ValueAnimator;
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BlurMaskFilter;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PathDashPathEffect;
+import android.graphics.PathMeasure;
+import android.graphics.RadialGradient;
+import android.graphics.RectF;
+import android.graphics.Shader;
+import android.graphics.Typeface;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.os.Vibrator;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.animation.DecelerateInterpolator;
+
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+import java.util.Random;
+
+/** Canvas home screen: pages, dock, folders, drag reorder. */
+public class HomeView extends View {
+
+    public interface Host {
+        void openFolder(String folderId);
+
+        void openDrawer();
+
+        void openSettings();
+
+        void showSlotMenu(int page, int index, boolean dock);
+
+        void showEmptyMenu(int page, int index, boolean dock);
+    }
+
+    private static final int CYAN = 0xFF63E7FF;
+    private static final int PALE = 0xFFB8F7FF;
+    private static final int AMBER = 0xFFFF9B4A;
+    private static final int MUTED = 0xFF5A7C88;
+
+    private final Host host;
+    private Core.Layout layout;
+    private int page = 0;
+
+    private Bitmap background;
+    private float s = 1f;
+    private int w, h;
+
+    private String clock = "00:00";
+    private String date = "";
+
+    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    private final List<RectF> tileRects = new ArrayList<>();
+    private final List<RectF> dockRects = new ArrayList<>();
+    private final List<RectF> dotRects = new ArrayList<>();
+
+    private float pageOffset = 0f;
+    private boolean swiping = false;
+    private float downX, downY;
+    private int pressed = -1;
+    private boolean longFired = false;
+
+    private boolean dragging = false;
+    private boolean dragDock = false;
+    private boolean longMoved = false;
+    private boolean pressDock = false;
+    private int dragIndex = -1;
+    private int dragPage = 0;
+    private float dragX, dragY;
+
+    // ---- animation state ----
+    private static final long FRAME_MS = 33;          // ~30 fps
+    private long lastFrameMs = 0;
+    private float animT = 0f;                         // seconds since first frame
+    private boolean animationOn = true;
+    private float pressT = 0f;                        // 1 -> 0 decay on press
+    private float flashT = 0f;                        // 1 -> 0 decay on launch
+    private Bitmap glowBmp;
+    private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint sweepPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private Shader sweepShader;
+    private float[] starX, starY, starPhase, starSpeed, starRadius;
+    private final android.graphics.DashPathEffect dashRing =
+            new android.graphics.DashPathEffect(new float[]{14f, 10f}, 0f);
+
+    // ---- per-tile sci-fi decoration ----
+    private final List<Path> tilePaths = new ArrayList<>();
+    private final PathMeasure pathMeasure = new PathMeasure();
+    private final Path segPath = new Path();
+    private float pageShownAt = 0f;
+    private float pagePulseAt = -10f;
+    private final Paint iconPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final float[] posTan = new float[2];
+
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private final Runnable longPress = new Runnable() {
+        @Override
+        public void run() {
+            if (pressed < 0) return;
+            longFired = true;
+            Core.Slot slot = slotAt(page, pressed, pressDock);
+            if (slot == null || slot.isEmpty()) {
+                host.showEmptyMenu(page, pressed, pressDock);
+                pressed = -1;
+                return;
+            }
+            if (pressDock) {
+                host.showSlotMenu(page, pressed, true);
+                pressed = -1;
+                return;
+            }
+            dragging = true;
+            longMoved = false;
+            dragDock = false;
+            dragIndex = pressed;
+            dragPage = page;
+            dragX = downX;
+            dragY = downY;
+            vibrate();
+            invalidate();
+        }
+    };
+
+    public HomeView(Context context, Host host) {
+        super(context);
+        this.host = host;
+        this.layout = Core.load(context);
+        setFocusable(true);
+        setFocusableInTouchMode(true);
+        stroke.setStyle(Paint.Style.STROKE);
+        refreshClock();
+    }
+
+    public void reload(Core.Layout l) {
+        this.layout = l;
+        if (page >= l.pages.size()) page = Math.max(0, l.pages.size() - 1);
+        buildGeometry();
+        invalidate();
+    }
+
+    public void refreshClock() {
+        Date now = new Date();
+        clock = new SimpleDateFormat("HH:mm", Locale.US).format(now);
+        date = new SimpleDateFormat("yyyy.MM.dd  /  EEE", Locale.US)
+                .format(now).toUpperCase(Locale.US);
+        invalidate();
+    }
+
+    public boolean handleBack() {
+        if (dragging) {
+            dragging = false;
+            invalidate();
+            return true;
+        }
+        if (page != 0) {
+            goPage(0);
+            return true;
+        }
+        return false;
+    }
+
+    // ---------------- geometry ----------------
+
+    @Override
+    protected void onSizeChanged(int nw, int nh, int ow, int oh) {
+        super.onSizeChanged(nw, nh, ow, oh);
+        w = nw;
+        h = nh;
+        s = w / 1920f;
+        background = buildBackground(w, h);
+        buildAnimationAssets();
+        buildGeometry();
+    }
+
+    private void buildAnimationAssets() {
+        // bottom breathing glow (drawn with modulated alpha each frame)
+        int gw = Math.max(1, w);
+        int gh = Math.max(1, (int) (h * 0.55f));
+        glowBmp = Bitmap.createBitmap(gw, gh, Bitmap.Config.ARGB_8888);
+        Canvas gc = new Canvas(glowBmp);
+        Paint gp = new Paint();
+        gp.setShader(new RadialGradient(gw * 0.5f, gh, gh * 1.05f,
+                new int[]{0x552A9FB5, 0x22123F4C, 0x00000000},
+                new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
+        gc.drawRect(0, 0, gw, gh, gp);
+
+        // moving scan band shader (kept static; canvas translate moves it)
+        float band = 190 * s;
+        sweepShader = new LinearGradient(0, 0, 0, band,
+                new int[]{0x00000000, 0x1A63E7FF, 0x3363E7FF, 0x00000000},
+                new float[]{0f, 0.35f, 0.55f, 1f}, Shader.TileMode.CLAMP);
+        sweepPaint.setShader(sweepShader);
+
+        // twinkling star field
+        int n = 110;
+        starX = new float[n];
+        starY = new float[n];
+        starPhase = new float[n];
+        starSpeed = new float[n];
+        starRadius = new float[n];
+        Random rnd = new Random(911);
+        for (int i = 0; i < n; i++) {
+            starX[i] = rnd.nextFloat() * w;
+            starY[i] = rnd.nextFloat() * h * 0.78f;
+            starPhase[i] = rnd.nextFloat() * 6.283f;
+            starSpeed[i] = 0.6f + rnd.nextFloat() * 1.9f;
+            starRadius[i] = (0.7f + rnd.nextFloat() * 1.5f) * Math.max(0.6f, s);
+        }
+    }
+
+    private void buildGeometry() {
+        tileRects.clear();
+        dockRects.clear();
+        dotRects.clear();
+        int cols = Math.max(1, layout.cols);
+        int rows = Math.max(1, layout.rows);
+        float left = 96 * s, right = w - 96 * s;
+        float top = 470 * s, bottom = 900 * s;
+        float gapX = 26 * s, gapY = 20 * s;
+        float tw = (right - left - gapX * (cols - 1)) / cols;
+        float th = (bottom - top - gapY * (rows - 1)) / rows;
+        for (int r = 0; r < rows; r++) {
+            for (int c = 0; c < cols; c++) {
+                float l = left + c * (tw + gapX);
+                float t = top + r * (th + gapY);
+                tileRects.add(new RectF(l, t, l + tw, t + th));
+            }
+        }
+        int count = Math.max(1, layout.dock.size());
+        float spacing = 118 * s;
+        float startX = w / 2f - (count - 1) * spacing / 2f;
+        for (int i = 0; i < count; i++) {
+            float cx = startX + i * spacing;
+            dockRects.add(new RectF(cx - 32 * s, 946 * s, cx + 32 * s, 1010 * s));
+        }
+        int pages = Math.max(1, layout.pages.size());
+        float dotY = 1042 * s;
+        for (int i = 0; i < pages; i++) {
+            float cx = w / 2f + (i - (pages - 1) / 2f) * 24 * s;
+            dotRects.add(new RectF(cx - 8 * s, dotY - 8 * s, cx + 8 * s, dotY + 8 * s));
+        }
+
+        // cached tile outlines (used for the travelling current effect)
+        tilePaths.clear();
+        for (RectF r : tileRects) {
+            tilePaths.add(cutCorner(r, 20 * s));
+        }
+    }
+
+    private static int withAlpha(int color, float k) {
+        int a = (int) (((color >>> 24) & 0xFF) * Math.max(0f, Math.min(1f, k)));
+        return (a << 24) | (color & 0x00FFFFFF);
+    }
+
+    // ---------------- drawing ----------------
+
+    private Bitmap buildBackground(int w, int h) {
+        Bitmap bmp = Bitmap.createBitmap(Math.max(1, w), Math.max(1, h), Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(bmp);
+        Paint p = new Paint();
+
+        p.setShader(new LinearGradient(0, 0, 0, h,
+                new int[]{0xFF02090F, 0xFF061822, 0xFF020B11, 0xFF010507},
+                new float[]{0f, 0.5f, 0.85f, 1f}, Shader.TileMode.CLAMP));
+        c.drawRect(0, 0, w, h, p);
+
+        p.setShader(new RadialGradient(w * 0.5f, h * 1.22f, h * 0.95f,
+                new int[]{0x38096B80, 0x16082E3C, 0x00020609},
+                new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
+        c.drawRect(0, 0, w, h, p);
+
+        Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
+        RectF planet = new RectF(w * 0.5f - 1580 * s, h + 860 * s,
+                w * 0.5f + 1580 * s, h + 2760 * s);
+        rim.setStyle(Paint.Style.FILL);
+        rim.setColor(0xCC050F16);
+        c.drawOval(planet, rim);
+        rim.setStyle(Paint.Style.STROKE);
+        rim.setStrokeWidth(Math.max(1.2f, 2.4f * s));
+        rim.setColor(0x7763E7FF);
+        c.drawOval(planet, rim);
+
+        Random rnd = new Random(20261207L);
+        for (int i = 0; i < 460; i++) {
+            float x = rnd.nextFloat() * w;
+            float y = rnd.nextFloat() * h * 0.8f;
+            p.setShader(null);
+            p.setColor(Color.argb(24 + rnd.nextInt(120), 170, 225, 245));
+            c.drawCircle(x, y, Math.max(0.6f, rnd.nextFloat() * 1.6f), p);
+        }
+
+        p.setColor(0x0A63E7FF);
+        p.setStrokeWidth(Math.max(1f, s));
+        for (float x = 0; x < w; x += 48 * s) c.drawLine(x, 0, x, h, p);
+        for (float y = 0; y < h; y += 48 * s) c.drawLine(0, y, w, y, p);
+
+        p.setShader(new RadialGradient(w / 2f, h / 2f, (float) Math.hypot(w, h) * 0.55f,
+                new int[]{0x00000000, 0x00000000, 0x99000000},
+                new float[]{0f, 0.62f, 1f}, Shader.TileMode.CLAMP));
+        c.drawRect(0, 0, w, h, p);
+        p.setShader(null);
+
+        p.setColor(0x08B8F7FF);
+        for (float y = 0; y < h; y += 4 * s) c.drawLine(0, y, w, y, p);
+
+        Paint f = new Paint(Paint.ANTI_ALIAS_FLAG);
+        f.setStyle(Paint.Style.STROKE);
+        f.setColor(0x9663E7FF);
+        f.setStrokeWidth(Math.max(1.5f, 3 * s));
+        float m = 56 * s, arm = 88 * s;
+        Path path = new Path();
+        path.moveTo(m, m + arm);
+        path.lineTo(m, m);
+        path.lineTo(m + arm, m);
+        path.moveTo(w - m - arm, m);
+        path.lineTo(w - m, m);
+        path.lineTo(w - m, m + arm);
+        path.moveTo(w - m, h - m - arm);
+        path.lineTo(w - m, h - m);
+        path.lineTo(w - m - arm, h - m);
+        path.moveTo(m + arm, h - m);
+        path.lineTo(m, h - m);
+        path.lineTo(m, h - m - arm);
+        c.drawPath(path, f);
+
+        f.setStrokeWidth(Math.max(1f, 2 * s));
+        for (int i = 0; i < 14; i++) {
+            float y = (300 + i * 34) * s;
+            float len = (i % 4 == 0 ? 26 : 12) * s;
+            f.setColor(0x6E63E7FF);
+            c.drawLine(m + 18 * s, y, m + 18 * s + len, y, f);
+            f.setColor(0x8CFF9B4A);
+            c.drawLine(w - m - 18 * s - len, y + 60 * s, w - m - 18 * s, y + 60 * s, f);
+        }
+        return bmp;
+    }
+
+    @Override
+    protected void onDraw(Canvas canvas) {
+        super.onDraw(canvas);
+        long now = SystemClock.uptimeMillis();
+        if (lastFrameMs == 0) lastFrameMs = now;
+        float dt = Math.min(0.1f, (now - lastFrameMs) / 1000f);
+        lastFrameMs = now;
+        if (animationOn) {
+            animT += dt;
+            if (pressT > 0f) pressT = Math.max(0f, pressT - dt * 4.5f);
+            if (flashT > 0f) flashT = Math.max(0f, flashT - dt * 1.9f);
+        }
+
+        if (background != null) canvas.drawBitmap(background, 0, 0, null);
+
+        drawDynamicLayer(canvas);
+
+        canvas.save();
+        canvas.translate(pageOffset * 0.10f, 0);
+        drawHeader(canvas);
+        canvas.restore();
+
+        if (pageOffset == 0f) {
+            drawPage(canvas, page, 0f);
+        } else {
+            drawPage(canvas, page, pageOffset);
+            int neighbor = pageOffset > 0 ? page - 1 : page + 1;
+            if (neighbor >= 0 && neighbor < layout.pages.size()) {
+                drawPage(canvas, neighbor, pageOffset + (pageOffset > 0 ? -w : w));
+            }
+        }
+
+        drawDock(canvas);
+        drawDots(canvas);
+
+        if (dragging) {
+            Core.Slot slot = slotAt(dragPage, dragIndex, dragDock);
+            if (slot != null) {
+                int keep = fill.getAlpha();
+                fill.setAlpha(210);
+                drawSlotIcon(canvas, slot, dragX - 34 * s, dragY - 34 * s, 68 * s);
+                fill.setAlpha(keep);
+            }
+        }
+
+        drawFlash(canvas);
+
+        if (animationOn) postInvalidateDelayed(FRAME_MS);
+    }
+
+    public void setAnimating(boolean on) {
+        animationOn = on;
+        lastFrameMs = 0;
+        if (on) invalidate();
+    }
+
+    @Override
+    protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        // stop the render loop when the window is not visible (screen off, app hidden)
+        animationOn = visibility == VISIBLE;
+        lastFrameMs = 0;
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        animationOn = false;
+    }
+
+    // ---------------- dynamic layer ----------------
+
+    private void drawDynamicLayer(Canvas c) {
+        float t = animT;
+        if (glowBmp != null) {
+            int a = (int) (58 + 30 * (0.5f + 0.5f * Math.sin(animT * 0.8f)));
+            glowPaint.setAlpha(Math.min(255, a));
+            c.drawBitmap(glowBmp, 0, h - glowBmp.getHeight(), glowPaint);
+        }
+        drawRings(c, t);
+        drawScan(c, t);
+        drawTwinkle(c, t);
+        drawTicks(c, t);
+        drawPagePulse(c, t);
+    }
+
+    /** Expanding ring emitted whenever the visible page changes. */
+    private void drawPagePulse(Canvas c, float t) {
+        float age = t - pagePulseAt;
+        if (age < 0f || age > 0.75f) return;
+        float k = age / 0.75f;
+        float cx = w / 2f, cy = 690 * s;
+        Paint p = stroke;
+        p.setStyle(Paint.Style.STROKE);
+        p.setPathEffect(null);
+        p.setStrokeWidth(Math.max(1f, (3.4f - 2.2f * k) * s));
+        p.setColor(withAlpha(0xFF63E7FF, 0.55f * (1f - k)));
+        c.drawCircle(cx, cy, (160 + 420 * k) * s, p);
+        p.setColor(withAlpha(0xFFB8F7FF, 0.30f * (1f - k)));
+        c.drawCircle(cx, cy, (120 + 520 * k) * s, p);
+    }
+
+    private void drawRings(Canvas c, float t) {
+        float cx = w / 2f, cy = 690 * s;
+        Paint p = stroke;
+        p.setStyle(Paint.Style.STROKE);
+        p.setPathEffect(null);
+        p.setStrokeWidth(Math.max(1f, 1.4f * s));
+        p.setColor(0x1A63E7FF);
+        c.drawCircle(cx, cy, 262 * s, p);
+        p.setColor(0x1163E7FF);
+        c.drawCircle(cx, cy, 366 * s, p);
+
+        c.save();
+        c.rotate((t * 10f) % 360f, cx, cy);
+        p.setPathEffect(dashRing);
+        p.setStrokeWidth(Math.max(1.4f, 2f * s));
+        p.setColor(0x3D63E7FF);
+        c.drawCircle(cx, cy, 312 * s, p);
+        c.restore();
+
+        c.save();
+        c.rotate((t * 26f) % 360f, cx, cy);
+        p.setPathEffect(null);
+        p.setStrokeWidth(Math.max(1.2f, 1.8f * s));
+        p.setColor(0x44FF9B4A);
+        c.drawLine(cx, cy, cx + 300 * s, cy, p);
+        c.restore();
+        p.setPathEffect(null);
+    }
+
+    private void drawScan(Canvas c, float t) {
+        float band = 190 * s;
+        float span = h + band * 2f;
+        float y = h + band - ((t * 130 * s) % span);
+        c.save();
+        c.translate(0, y);
+        sweepPaint.setAlpha(255);
+        c.drawRect(0, 0, w, band, sweepPaint);
+        c.restore();
+    }
+
+    private void drawTwinkle(Canvas c, float t) {
+        Paint p = fill;
+        p.setStyle(Paint.Style.FILL);
+        for (int i = 0; i < starX.length; i++) {
+            float a = 0.35f + 0.65f * (0.5f + 0.5f * (float) Math.sin(t * starSpeed[i] + starPhase[i]));
+            p.setColor(Color.argb((int) (a * 150), 190, 238, 255));
+            c.drawCircle(starX[i], starY[i], starRadius[i], p);
+        }
+    }
+
+    private void drawTicks(Canvas c, float t) {
+        Paint p = stroke;
+        p.setStyle(Paint.Style.STROKE);
+        p.setPathEffect(null);
+        p.setStrokeWidth(Math.max(1f, 2 * s));
+        float span = 430 * s;
+        for (int i = 0; i < 14; i++) {
+            float y = 300 * s + ((i * 30 * s + t * 22 * s) % span);
+            float len = (i % 3 == 0 ? 22 : 10) * s;
+            p.setColor(0x66FF9B4A);
+            c.drawLine(w - 84 * s, y, w - 84 * s + len, y, p);
+            p.setColor(0x5563E7FF);
+            c.drawLine(84 * s, y + 20 * s, 84 * s + len, y + 20 * s, p);
+        }
+    }
+
+    private void drawFlash(Canvas c) {
+        if (flashT <= 0f) return;
+        fill.setStyle(Paint.Style.FILL);
+        fill.setColor(Color.argb((int) (90 * flashT), 99, 231, 255));
+        c.drawRect(0, 0, w, h, fill);
+    }
+
+    private void drawHeader(Canvas c) {
+        text.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+        text.setStyle(Paint.Style.FILL);
+        text.setTextAlign(Paint.Align.LEFT);
+
+        drawSpaced(c, "ORBITAL DECK // NAV-07", 96 * s, 96 * s, 26 * s, 4 * s, PALE);
+        drawSpaced(c, "LOCAL NODE / STANDBY", 96 * s, 134 * s, 22 * s, 3 * s, MUTED);
+        drawSpaced(c, "UPLINK / SECURE", 1448 * s, 96 * s, 22 * s, 3 * s, MUTED);
+        drawSpaced(c, "LINK 98.4%", 1448 * s, 134 * s, 26 * s, 3 * s, CYAN);
+        drawSpaced(c, "DEEP SPACE / DECK 07", 96 * s, 228 * s, 22 * s, 6 * s, PALE);
+
+        text.setTextSize(132 * s);
+        text.setColor(PALE);
+        int glowA = (int) (118 + 62 * (0.5f + 0.5f * Math.sin(animT * 1.15f)));
+        int layer = c.saveLayerAlpha(0, 0, w, h, glowA);
+        text.setMaskFilter(new BlurMaskFilter(9 * s, BlurMaskFilter.Blur.NORMAL));
+        text.setColor(0xCC63E7FF);
+        c.drawText(clock, 92 * s, 400 * s, text);
+        c.restoreToCount(layer);
+        text.setMaskFilter(null);
+        text.setColor(PALE);
+        c.drawText(clock, 92 * s, 400 * s, text);
+
+        float cw = text.measureText(clock);
+        text.setTextSize(24 * s);
+        text.setColor(MUTED);
+        c.drawText("LOCAL", 92 * s + cw - 8 * s, 350 * s, text);
+
+        drawSpaced(c, date, 96 * s, 446 * s, 26 * s, 2 * s, MUTED);
+        drawSpaced(c, "SECTOR 07", 96 * s, 196 * s, 22 * s, 4 * s, AMBER);
+        drawSpaced(c, "SYS 98.4", 1640 * s, 196 * s, 22 * s, 4 * s, AMBER);
+
+        drawSpaced(c, "CORE TEMP 41.2 C", 96 * s, 936 * s, 22 * s, 3 * s, CYAN);
+        drawSpaced(c, "GRAVITY LOCK / ON", 96 * s, 972 * s, 19 * s, 2 * s, MUTED);
+        drawSpaced(c, "AUX PWR 87.0%", 1392 * s, 936 * s, 22 * s, 3 * s, CYAN);
+        drawSpaced(c, "THERMAL MARGIN / NOMINAL", 1310 * s, 972 * s, 19 * s, 2 * s, MUTED);
+    }
+
+    private void drawSpaced(Canvas c, String str, float x, float y, float size,
+                            float tracking, int color) {
+        text.setTextSize(size);
+        text.setColor(color);
+        float cx = x;
+        for (int i = 0; i < str.length(); i++) {
+            String ch = String.valueOf(str.charAt(i));
+            c.drawText(ch, cx, y, text);
+            cx += text.measureText(ch) + tracking;
+        }
+    }
+
+    private void drawPage(Canvas c, int pageIndex, float offset) {
+        if (pageIndex < 0 || pageIndex >= layout.pages.size()) return;
+        c.save();
+        c.translate(offset, 0);
+        List<Core.Slot> slots = layout.pages.get(pageIndex);
+        for (int i = 0; i < tileRects.size(); i++) {
+            Core.Slot slot = i < slots.size() ? slots.get(i) : null;
+            RectF r = tileRects.get(i);
+            boolean isPressed = pressed == i && pageOffset == 0f;
+            float shrink = isPressed ? 1f - 0.035f * pressT : 1f;
+            if (isPressed) {
+                c.save();
+                c.scale(shrink, shrink, r.centerX(), r.centerY());
+            }
+            Path path = cutCorner(r, 20 * s);
+            fill.setStyle(Paint.Style.FILL);
+            if (isPressed) {
+                fill.setColor(0xAA10323D);
+            } else {
+                fill.setColor(slot == null || slot.isEmpty() ? 0x33061018 : 0x77061018);
+            }
+            c.drawPath(path, fill);
+            stroke.setStyle(Paint.Style.STROKE);
+            stroke.setStrokeWidth(Math.max(1.4f, 2.2f * s));
+            if (isPressed) {
+                stroke.setColor(0xFFB8F7FF);
+            } else {
+                stroke.setColor(slot == null || slot.isEmpty() ? 0x2263E7FF : 0x9E63E7FF);
+            }
+            c.drawPath(path, stroke);
+
+            if (slot == null || slot.isEmpty()) {
+                if (isPressed) c.restore();
+                continue;
+            }
+
+            float iconSize = Math.min(76 * s, r.height() * 0.42f);
+            drawSlotIcon(c, slot, r.centerX() - iconSize / 2f,
+                    r.top + r.height() * 0.18f, iconSize);
+
+            if (layout.labels) {
+                text.setTextAlign(Paint.Align.CENTER);
+                text.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+                text.setTextSize(Math.min(22 * s, r.height() * 0.13f));
+                text.setColor(0xFFE0FAFF);
+                String label = labelOf(slot);
+                if (label.length() > 14) label = label.substring(0, 13) + "…";
+                c.drawText(label, r.centerX(), r.bottom - r.height() * 0.16f, text);
+                text.setTextAlign(Paint.Align.LEFT);
+            }
+            if (isPressed) c.restore();
+        }
+        c.restore();
+    }
+
+    private void drawDock(Canvas c) {
+        for (int i = 0; i < dockRects.size(); i++) {
+            RectF r = dockRects.get(i);
+            Core.Slot slot = i < layout.dock.size() ? layout.dock.get(i) : null;
+            boolean empty = slot == null || slot.isEmpty();
+            fill.setStyle(Paint.Style.FILL);
+            fill.setColor(empty ? 0x22061018 : 0x66061018);
+            c.drawCircle(r.centerX(), r.centerY(), 30 * s, fill);
+            stroke.setStyle(Paint.Style.STROKE);
+            stroke.setStrokeWidth(Math.max(1.2f, 2 * s));
+            stroke.setColor(empty ? 0x3363E7FF : 0x8A63E7FF);
+            c.drawCircle(r.centerX(), r.centerY(), 30 * s, stroke);
+            if (!empty) {
+                drawSlotIcon(c, slot, r.centerX() - 21 * s, r.centerY() - 21 * s, 42 * s);
+            }
+        }
+    }
+
+    private void drawDots(Canvas c) {
+        fill.setStyle(Paint.Style.FILL);
+        float pulse = 0.5f + 0.5f * (float) Math.sin(animT * 2.6f);
+        for (int i = 0; i < dotRects.size(); i++) {
+            boolean active = i == page;
+            if (active) {
+                fill.setColor(0x3363E7FF);
+                c.drawCircle(dotRects.get(i).centerX(), dotRects.get(i).centerY(),
+                        (9f + 3f * pulse) * s, fill);
+            }
+            fill.setColor(active ? CYAN : 0x5563E7FF);
+            float radius = active ? (4.6f + 1.1f * pulse) * s : 4 * s;
+            c.drawCircle(dotRects.get(i).centerX(), dotRects.get(i).centerY(), radius, fill);
+        }
+    }
+
+    private void drawSlotIcon(Canvas c, Core.Slot slot, float x, float y, float size) {
+        if ("app".equals(slot.type)) {
+            Bitmap bmp = Core.icon(getContext(), slot.value, (int) Math.max(1, size * 1.6f));
+            if (bmp != null) {
+                c.drawBitmap(bmp, null, new RectF(x, y, x + size, y + size), null);
+                return;
+            }
+            drawGlyph(c, 15, x + size / 2f, y + size / 2f, size * 0.8f);
+        } else if ("folder".equals(slot.type)) {
+            drawGlyph(c, 3, x + size / 2f, y + size / 2f, size * 0.8f);
+        } else if ("power".equals(slot.type)) {
+            drawGlyph(c, 7, x + size / 2f, y + size / 2f, size * 0.8f);
+        } else {
+            drawGlyph(c, 15, x + size / 2f, y + size / 2f, size * 0.8f);
+        }
+    }
+
+    private void drawGlyph(Canvas c, int kind, float cx, float cy, float size) {
+        Paint p = stroke;
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(Math.max(1.4f, size * 0.07f));
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setColor(0xFFDBF7FF);
+        float h = size / 2f;
+        if (kind == 3) {
+            Path f = new Path();
+            f.moveTo(cx - h, cy - h * 0.15f);
+            f.lineTo(cx - h, cy - h * 0.55f);
+            f.lineTo(cx - h * 0.2f, cy - h * 0.55f);
+            f.lineTo(cx - h * 0.02f, cy - h * 0.3f);
+            f.lineTo(cx + h, cy - h * 0.3f);
+            f.lineTo(cx + h, cy + h * 0.5f);
+            f.lineTo(cx - h, cy + h * 0.5f);
+            f.close();
+            c.drawPath(f, p);
+            return;
+        }
+        if (kind == 7) {
+            RectF arc = new RectF(cx - h * 0.75f, cy - h * 0.75f, cx + h * 0.75f, cy + h * 0.75f);
+            c.drawArc(arc, -60, 300, false, p);
+            c.drawLine(cx, cy - h * 0.9f, cx, cy - h * 0.05f, p);
+            return;
+        }
+        // default hex
+        Path hex = new Path();
+        for (int i = 0; i < 6; i++) {
+            double a = Math.PI / 3 * i + Math.PI / 6;
+            float px = cx + (float) Math.cos(a) * h * 0.9f;
+            float py = cy + (float) Math.sin(a) * h * 0.9f;
+            if (i == 0) hex.moveTo(px, py);
+            else hex.lineTo(px, py);
+        }
+        hex.close();
+        c.drawPath(hex, p);
+    }
+
+    private Path cutCorner(RectF r, float cut) {
+        Path path = new Path();
+        path.moveTo(r.left + cut, r.top);
+        path.lineTo(r.right, r.top);
+        path.lineTo(r.right, r.bottom - cut);
+        path.lineTo(r.right - cut, r.bottom);
+        path.lineTo(r.left, r.bottom);
+        path.lineTo(r.left, r.top + cut);
+        path.close();
+        return path;
+    }
+
+    private String labelOf(Core.Slot slot) {
+        if ("app".equals(slot.type)) {
+            Core.App a = Core.find(getContext(), slot.value);
+            return a == null ? slot.value : a.label;
+        }
+        if ("folder".equals(slot.type)) {
+            return "emu".equals(slot.value) ? "EMULATORS" : "SOFT";
+        }
+        if ("power".equals(slot.type)) return "POWER";
+        return "";
+    }
+
+    // ---------------- input ----------------
+
+    private Core.Slot slotAt(int p, int index, boolean dock) {
+        if (dock) {
+            return index >= 0 && index < layout.dock.size() ? layout.dock.get(index) : null;
+        }
+        if (p < 0 || p >= layout.pages.size()) return null;
+        List<Core.Slot> slots = layout.pages.get(p);
+        return index >= 0 && index < slots.size() ? slots.get(index) : null;
+    }
+
+    private int hitTile(float x, float y) {
+        for (int i = 0; i < tileRects.size(); i++) {
+            RectF r = tileRects.get(i);
+            if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return i;
+        }
+        return -1;
+    }
+
+    private int hitDock(float x, float y) {
+        for (int i = 0; i < dockRects.size(); i++) {
+            RectF r = dockRects.get(i);
+            if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return i;
+        }
+        return -1;
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent e) {
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN: {
+                downX = e.getX();
+                downY = e.getY();
+                pressed = hitTile(downX, downY);
+                boolean onDock = false;
+                if (pressed < 0) {
+                    int dockHit = hitDock(downX, downY);
+                    if (dockHit >= 0) {
+                        pressed = dockHit;
+                        onDock = true;
+                    }
+                }
+                dragging = false;
+                longFired = false;
+                longMoved = false;
+                swiping = false;
+                pressDock = onDock;
+                if (pressed >= 0) {
+                    pressT = 1f;
+                    ui.removeCallbacks(longPress);
+                    ui.postDelayed(longPress, 420);
+                }
+                return true;
+            }
+            case MotionEvent.ACTION_MOVE: {
+                float dx = e.getX() - downX;
+                float dy = e.getY() - downY;
+                if (dragging) {
+                    dragX = e.getX();
+                    dragY = e.getY();
+                    if (Math.abs(dragX - downX) > 18 * s || Math.abs(dragY - downY) > 18 * s) {
+                        longMoved = true;
+                    }
+                    invalidate();
+                    return true;
+                }
+                if (!swiping && Math.abs(dx) > 30 * s && Math.abs(dx) > Math.abs(dy) * 1.4f) {
+                    swiping = true;
+                    ui.removeCallbacks(longPress);
+                    if (pressed >= 0) pressed = -1;
+                }
+                if (swiping) {
+                    pageOffset = dx;
+                    if ((page == 0 && dx > 0) || (page == layout.pages.size() - 1 && dx < 0)) {
+                        pageOffset = dx * 0.35f;
+                    }
+                    invalidate();
+                    return true;
+                }
+                if (Math.abs(dx) > 8 * s || Math.abs(dy) > 8 * s) {
+                    longFired = false;
+                }
+                return true;
+            }
+            case MotionEvent.ACTION_UP: {
+                ui.removeCallbacks(longPress);
+                if (dragging) {
+                    if (!longMoved) {
+                        // long-pressed but not moved: treat as context menu
+                        dragging = false;
+                        host.showSlotMenu(dragPage, dragIndex, false);
+                        invalidate();
+                        return true;
+                    }
+                    dropAt(e.getX(), e.getY());
+                    dragging = false;
+                    invalidate();
+                    return true;
+                }
+                if (swiping) {
+                    float dx = e.getX() - downX;
+                    if (Math.abs(dx) > w * 0.18f) {
+                        if (dx < 0 && page < layout.pages.size() - 1) {
+                            snapTo(page + 1, -w);
+                        } else if (dx > 0 && page > 0) {
+                            snapTo(page - 1, w);
+                        } else {
+                            snapBack();
+                        }
+                    } else {
+                        snapBack();
+                    }
+                    swiping = false;
+                    return true;
+                }
+                // swipe up opens the app drawer
+                float udy = e.getY() - downY;
+                float udx = e.getX() - downX;
+                if (udy < -110 * s && Math.abs(udy) > Math.abs(udx) * 1.5f) {
+                    host.openDrawer();
+                    pressed = -1;
+                    return true;
+                }
+                // swipe down opens settings
+                if (udy > 150 * s && Math.abs(udy) > Math.abs(udx) * 1.5f) {
+                    host.openSettings();
+                    pressed = -1;
+                    return true;
+                }
+                if (longFired) {
+                    longFired = false;
+                    return true;
+                }
+                if (pressed >= 0) {
+                    int dockHit = hitDock(e.getX(), e.getY());
+                    int tileHit = hitTile(e.getX(), e.getY());
+                    if (dockHit == pressed && dockHit >= 0) {
+                        Core.Slot slot = slotAt(page, dockHit, true);
+                        if (slot != null && !slot.isEmpty()) activate(slot);
+                    } else if (tileHit == pressed && tileHit >= 0) {
+                        Core.Slot slot = slotAt(page, tileHit, false);
+                        if (slot != null) {
+                            if (slot.isEmpty()) host.showEmptyMenu(page, tileHit, false);
+                            else activate(slot);
+                        }
+                    }
+                    pressed = -1;
+                }
+                return true;
+            }
+            case MotionEvent.ACTION_CANCEL: {
+                ui.removeCallbacks(longPress);
+                dragging = false;
+                swiping = false;
+                pressed = -1;
+                snapBack();
+                return true;
+            }
+        }
+        return super.onTouchEvent(e);
+    }
+
+    private void activate(Core.Slot slot) {
+        flashT = 0.5f;
+        invalidate();
+        if ("app".equals(slot.type)) Core.launch(getContext(), slot.value);
+        else if ("folder".equals(slot.type)) host.openFolder(slot.value);
+        else if ("power".equals(slot.type)) {
+            try {
+                getContext().startActivity(new android.content.Intent(
+                        android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    private void dropAt(float x, float y) {
+        int t = hitTile(x, y);
+        if (t >= 0) {
+            swap(dragPage, dragIndex, page, t);
+            return;
+        }
+        int d = hitDock(x, y);
+        if (d >= 0) {
+            swapDock(dragIndex, d);
+        }
+    }
+
+    private void swap(int fromPage, int from, int toPage, int to) {
+        if (fromPage == toPage && from == to) return;
+        List<Core.Slot> a = layout.pages.get(fromPage);
+        List<Core.Slot> b = layout.pages.get(toPage);
+        while (a.size() <= from) a.add(Core.Slot.empty());
+        while (b.size() <= to) b.add(Core.Slot.empty());
+        Core.Slot tmp = a.get(from);
+        a.set(from, b.get(to));
+        b.set(to, tmp);
+        Core.save(getContext(), layout);
+    }
+
+    private void swapDock(int from, int to) {
+        while (layout.dock.size() <= Math.max(from, to)) layout.dock.add(Core.Slot.empty());
+        Core.Slot tmp = layout.dock.get(from);
+        layout.dock.set(from, layout.dock.get(to));
+        layout.dock.set(to, tmp);
+        Core.save(getContext(), layout);
+    }
+
+    private void snapTo(final int target, float startOffset) {
+        final float start = startOffset;
+        ValueAnimator anim = ValueAnimator.ofFloat(start, target > page ? -w : w);
+        anim.setDuration(180);
+        anim.addUpdateListener(a -> {
+            pageOffset = (float) a.getAnimatedValue();
+            invalidate();
+        });
+        anim.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(android.animation.Animator a) {
+                page = target;
+                pageOffset = 0;
+                buildGeometry();
+                invalidate();
+            }
+        });
+        anim.start();
+    }
+
+    private void snapBack() {
+        if (pageOffset == 0) return;
+        ValueAnimator anim = ValueAnimator.ofFloat(pageOffset, 0f);
+        anim.setDuration(160);
+        anim.setInterpolator(new DecelerateInterpolator());
+        anim.addUpdateListener(a -> {
+            pageOffset = (float) a.getAnimatedValue();
+            invalidate();
+        });
+        anim.start();
+    }
+
+    private void goPage(int p) {
+        page = Math.max(0, Math.min(layout.pages.size() - 1, p));
+        pageOffset = 0;
+        buildGeometry();
+        invalidate();
+    }
+
+    private void vibrate() {
+        try {
+            Vibrator v = (Vibrator) getContext().getSystemService(Context.VIBRATOR_SERVICE);
+            if (v != null) v.vibrate(18);
+        } catch (Exception ignored) {
+        }
+    }
+}

@@ -1,0 +1,20 @@
+# Build output
+build/
+classes/
+
+# Signing material (never commit)
+keystore/
+*.keystore
+*.jks
+*.p12
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Local APKs
+*.apk
+*.aab

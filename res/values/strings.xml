@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">OrbitalDeck</string>
+    <string name="apps">Applications</string>
+    <string name="folder">Folder</string>
+    <string name="settings">OrbitalDeck settings</string>
+    <string name="action_open">Open</string>
+    <string name="action_info">App info</string>
+    <string name="action_remove">Remove from home</string>
+    <string name="action_add_app">Add application</string>
+    <string name="action_all_apps">Applications</string>
+    <string name="action_settings">OrbitalDeck settings</string>
+    <string name="folder_emulators">EMULATOR ARCHIVE</string>
+    <string name="folder_software">SOFTWARE ARCHIVE</string>
+</resources>
