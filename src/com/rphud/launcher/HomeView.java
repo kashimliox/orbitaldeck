@@ -581,54 +581,93 @@ public class HomeView extends View {
         c.save();
         c.translate(offset, 0);
         List<Core.Slot> slots = layout.pages.get(pageIndex);
+        boolean animateIn = pageIndex == page && pageOffset == 0f && animationOn;
         for (int i = 0; i < tileRects.size(); i++) {
             Core.Slot slot = i < slots.size() ? slots.get(i) : null;
             RectF r = tileRects.get(i);
+            Path path = i < tilePaths.size() ? tilePaths.get(i) : cutCorner(r, 20 * s);
             boolean isPressed = pressed == i && pageOffset == 0f;
+
+            float appear = 1f;
+            if (animateIn) {
+                appear = (animT - pageShownAt - i * 0.030f) / 0.30f;
+                appear = Math.max(0f, Math.min(1f, appear));
+            }
+            if (appear <= 0.02f) continue;
+
             float shrink = isPressed ? 1f - 0.035f * pressT : 1f;
-            if (isPressed) {
-                c.save();
-                c.scale(shrink, shrink, r.centerX(), r.centerY());
-            }
-            Path path = cutCorner(r, 20 * s);
+            float grow = 0.94f + 0.06f * appear;
+            c.save();
+            c.scale(shrink * grow, shrink * grow, r.centerX(), r.centerY());
+
             fill.setStyle(Paint.Style.FILL);
-            if (isPressed) {
-                fill.setColor(0xAA10323D);
-            } else {
-                fill.setColor(slot == null || slot.isEmpty() ? 0x33061018 : 0x77061018);
-            }
+            int fillColor = isPressed ? 0xAA10323D
+                    : (slot == null || slot.isEmpty() ? 0x33061018 : 0x77061018);
+            fill.setColor(withAlpha(fillColor, appear));
             c.drawPath(path, fill);
+
             stroke.setStyle(Paint.Style.STROKE);
+            stroke.setPathEffect(null);
             stroke.setStrokeWidth(Math.max(1.4f, 2.2f * s));
-            if (isPressed) {
-                stroke.setColor(0xFFB8F7FF);
-            } else {
-                stroke.setColor(slot == null || slot.isEmpty() ? 0x2263E7FF : 0x9E63E7FF);
-            }
+            int strokeColor = isPressed ? 0xFFB8F7FF
+                    : (slot == null || slot.isEmpty() ? 0x2263E7FF : 0x9E63E7FF);
+            stroke.setColor(withAlpha(strokeColor, appear));
             c.drawPath(path, stroke);
 
-            if (slot == null || slot.isEmpty()) {
-                if (isPressed) c.restore();
-                continue;
-            }
+            if (slot != null && !slot.isEmpty()) {
+                if (appear >= 0.999f && !isPressed) drawCurrent(c, path, i);
 
-            float iconSize = Math.min(76 * s, r.height() * 0.42f);
-            drawSlotIcon(c, slot, r.centerX() - iconSize / 2f,
-                    r.top + r.height() * 0.18f, iconSize);
+                float iconSize = Math.min(76 * s, r.height() * 0.42f);
+                drawSlotIcon(c, slot, r.centerX() - iconSize / 2f,
+                        r.top + r.height() * 0.18f, iconSize, appear);
 
-            if (layout.labels) {
-                text.setTextAlign(Paint.Align.CENTER);
-                text.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
-                text.setTextSize(Math.min(22 * s, r.height() * 0.13f));
-                text.setColor(0xFFE0FAFF);
-                String label = labelOf(slot);
-                if (label.length() > 14) label = label.substring(0, 13) + "…";
-                c.drawText(label, r.centerX(), r.bottom - r.height() * 0.16f, text);
-                text.setTextAlign(Paint.Align.LEFT);
+                if (layout.labels) {
+                    text.setTextAlign(Paint.Align.CENTER);
+                    text.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+                    text.setTextSize(Math.min(22 * s, r.height() * 0.13f));
+                    text.setColor(withAlpha(0xFFE0FAFF, appear));
+                    String label = labelOf(slot);
+                    if (label.length() > 14) label = label.substring(0, 13) + "…";
+                    c.drawText(label, r.centerX(), r.bottom - r.height() * 0.16f, text);
+                    text.setTextAlign(Paint.Align.LEFT);
+                }
             }
-            if (isPressed) c.restore();
+            c.restore();
         }
         c.restore();
+    }
+
+    /** A bright segment travelling along a tile outline. */
+    private void drawCurrent(Canvas c, Path path, int index) {
+        pathMeasure.setPath(path, false);
+        float len = pathMeasure.getLength();
+        if (len <= 0f) return;
+        float segLen = len * 0.20f;
+        float head = (animT * len * 0.42f + index * len * 0.17f) % len;
+        float tail = head + segLen;
+
+        segPath.reset();
+        segPath2.reset();
+        if (tail <= len) {
+            pathMeasure.getSegment(head, tail, segPath, true);
+        } else {
+            pathMeasure.getSegment(head, len, segPath, true);
+            pathMeasure.getSegment(0f, tail - len, segPath2, true);
+        }
+
+        Paint p = stroke;
+        p.setStyle(Paint.Style.STROKE);
+        p.setPathEffect(null);
+
+        p.setStrokeWidth(Math.max(3.5f, 7 * s));
+        p.setColor(0x2E63E7FF);
+        c.drawPath(segPath, p);
+        c.drawPath(segPath2, p);
+
+        p.setStrokeWidth(Math.max(1.6f, 2.4f * s));
+        p.setColor(0xCCB8F7FF);
+        c.drawPath(segPath, p);
+        c.drawPath(segPath2, p);
     }
 
     private void drawDock(Canvas c) {
@@ -666,6 +705,16 @@ public class HomeView extends View {
     }
 
     private void drawSlotIcon(Canvas c, Core.Slot slot, float x, float y, float size) {
+        drawSlotIcon(c, slot, x, y, size, 1f);
+    }
+
+    private void drawSlotIcon(Canvas c, Core.Slot slot, float x, float y, float size,
+                              float alpha) {
+        int layer = -1;
+        if (alpha < 0.999f) {
+            layer = c.saveLayerAlpha(x - 2, y - 2, x + size + 2, y + size + 2,
+                    (int) (255 * Math.max(0f, Math.min(1f, alpha))));
+        }
         if ("app".equals(slot.type)) {
             Bitmap bmp = Core.icon(getContext(), slot.value, (int) Math.max(1, size * 1.6f));
             if (bmp != null) {
