@@ -4,6 +4,13 @@
 
 **A deep-space HUD launcher for handheld Android devices.**
 
+[![Latest release](https://img.shields.io/github/v/release/USER/REPO?label=download&color=63E7FF)](https://github.com/USER/REPO/releases/latest)
+[![License](https://img.shields.io/badge/license-MIT-63E7FF)](LICENSE)
+[![minSdk](https://img.shields.io/badge/minSdk-26-63E7FF)](#build)
+
+Download the latest APK from
+[**Releases**](https://github.com/USER/REPO/releases/latest).
+
 OrbitalDeck is a complete home-screen replacement built around a single idea:
 the system shell should feel like the cockpit of a spacecraft, not a phone
 menu. Every surface — background, clock, application grid, folders, dock — is
@@ -146,6 +153,9 @@ directory is excluded from version control. No network access is required.
 
 ## 4. Installation
 
+Download `OrbitalDeck.apk` from [Releases](https://github.com/USER/REPO/releases/latest)
+and install it, or build locally and install:
+
 ```bash
 adb install -r build/OrbitalDeck.apk
 adb shell cmd package set-home-activity com.rphud.launcher/.HomeActivity
@@ -163,6 +173,23 @@ Remove:
 ```bash
 adb uninstall com.rphud.launcher
 ```
+
+### Signing
+
+Release APKs must be signed with the same key across versions, otherwise Android
+refuses to upgrade an installed copy. The build script looks for
+`keystore/release.keystore`:
+
+```powershell
+$env:HUD_KEYSTORE_PASS = "<store password>"
+$env:HUD_KEY_ALIAS     = "orbitaldeck"
+$env:HUD_KEY_PASS      = "<key password>"
+pwsh -NoProfile -File build.ps1
+```
+
+If that file is absent the script falls back to an auto-generated debug key and
+prints a warning; such builds are for local testing only and cannot upgrade an
+official release. The `keystore/` directory is git-ignored — never commit it.
 
 ---
 

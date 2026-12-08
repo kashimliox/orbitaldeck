@@ -41,14 +41,34 @@ $env:JAVA_HOME = $jdk
 $env:PATH = (Join-Path $jdk "bin") + ";" + $env:PATH
 
 # Local signing key (created on first build; not committed)
+# Signing.
+#   Release builds: place your own keystore at keystore/release.keystore and set
+#     HUD_KEYSTORE_PASS / HUD_KEY_ALIAS / HUD_KEY_PASS  (or edit the defaults below).
+#   Without it the script falls back to an auto-generated debug key, which is fine
+#   for local testing but produces APKs that cannot upgrade a released build.
 $ksDir = Join-Path $root "keystore"
-$ks = Join-Path $ksDir "debug.keystore"
-if (-not (Test-Path $ks)) {
-    New-Item -ItemType Directory -Force -Path $ksDir | Out-Null
-    & (Join-Path $jdk "bin\keytool.exe") -genkeypair -v -keystore $ks `
-        -storepass android -keypass android -alias androiddebugkey `
-        -keyalg RSA -keysize 2048 -validity 10000 `
-        -dname "CN=HUD Launcher, OU=Dev, O=Local, L=Local, ST=Local, C=CN" | Out-Null
+$releaseKs = Join-Path $ksDir "release.keystore"
+$ksStorePass = if ($env:HUD_KEYSTORE_PASS) { $env:HUD_KEYSTORE_PASS } else { "android" }
+$ksAlias = if ($env:HUD_KEY_ALIAS) { $env:HUD_KEY_ALIAS } else { "orbitaldeck" }
+$ksKeyPass = if ($env:HUD_KEY_PASS) { $env:HUD_KEY_PASS } else { $ksStorePass }
+
+if (Test-Path $releaseKs) {
+    $ks = $releaseKs
+    Write-Output "Signing with release key: $releaseKs (alias $ksAlias)"
+} else {
+    $ks = Join-Path $ksDir "debug.keystore"
+    $ksAlias = "androiddebugkey"
+    $ksStorePass = "android"
+    $ksKeyPass = "android"
+    if (-not (Test-Path $ks)) {
+        New-Item -ItemType Directory -Force -Path $ksDir | Out-Null
+        & (Join-Path $jdk "bin\keytool.exe") -genkeypair -v -keystore $ks `
+            -storepass $ksStorePass -keypass $ksKeyPass -alias $ksAlias `
+            -keyalg RSA -keysize 2048 -validity 10000 `
+            -dname "CN=HUD Launcher, OU=Dev, O=Local, L=Local, ST=Local, C=CN" | Out-Null
+    }
+    Write-Warning "keystore/release.keystore not found - signing with the debug key."
+    Write-Warning "Users will not be able to upgrade an official release with this APK."
 }
 
 Remove-Item -Recurse -Force (Join-Path $root "classes"), (Join-Path $root "build") -ErrorAction SilentlyContinue
@@ -94,7 +114,8 @@ $zip.Dispose()
 $aligned = Join-Path $root "build\app-aligned.apk"
 $out = Join-Path $root "build\OrbitalDeck.apk"
 & "$bt\zipalign.exe" -f 4 $dexApk $aligned
-& "$bt\apksigner.bat" sign --ks $ks --ks-pass pass:android --key-pass pass:android `
+& "$bt\apksigner.bat" sign --ks $ks --ks-key-alias $ksAlias `
+    --ks-pass "pass:$ksStorePass" --key-pass "pass:$ksKeyPass" `
     --out $out $aligned
 
 & "$bt\apksigner.bat" verify $out | Select-Object -First 2

@@ -4,6 +4,12 @@
 
 **面向 Android 掌上设备的深空 HUD 风格桌面启动器。**
 
+[![最新版本](https://img.shields.io/github/v/release/USER/REPO?label=%E4%B8%8B%E8%BD%BD&color=63E7FF)](https://github.com/USER/REPO/releases/latest)
+[![许可证](https://img.shields.io/badge/license-MIT-63E7FF)](LICENSE)
+[![minSdk](https://img.shields.io/badge/minSdk-26-63E7FF)](#三构建)
+
+最新 APK 请从 [**Releases**](https://github.com/USER/REPO/releases/latest) 下载。
+
 OrbitalDeck 是一个完整的桌面替代方案，围绕一个核心想法构建：系统外壳应当像飞船
 座舱，而不是手机菜单。背景、时钟、应用网格、文件夹、Dock 全部由单个 `Canvas`
 程序化绘制，因此它不携带主题引擎、不依赖图标包、也不是小部件宿主。
@@ -128,6 +134,9 @@ build/OrbitalDeck.apk
 
 ## 四、安装
 
+从 [Releases](https://github.com/USER/REPO/releases/latest) 下载 `OrbitalDeck.apk` 安装，
+或本地构建后安装：
+
 ```bash
 adb install -r build/OrbitalDeck.apk
 adb shell cmd package set-home-activity com.rphud.launcher/.HomeActivity
@@ -145,6 +154,21 @@ adb shell cmd package set-home-activity com.android.launcher3/.uioverrides.Quick
 ```bash
 adb uninstall com.rphud.launcher
 ```
+
+### 签名
+
+正式发布的 APK 必须始终使用同一把密钥签名，否则 Android 会拒绝覆盖升级已安装的版本。
+构建脚本会优先读取 `keystore/release.keystore`：
+
+```powershell
+$env:HUD_KEYSTORE_PASS = "<密钥库口令>"
+$env:HUD_KEY_ALIAS     = "orbitaldeck"
+$env:HUD_KEY_PASS      = "<密钥口令>"
+pwsh -NoProfile -File build.ps1
+```
+
+若该文件不存在，脚本会退回到自动生成的调试密钥并打印警告；这类产物仅供本地测试，
+无法升级正式版本。`keystore/` 目录已被 git 忽略，切勿提交。
 
 ---
 
