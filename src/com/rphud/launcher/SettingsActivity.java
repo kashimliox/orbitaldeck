@@ -4,12 +4,25 @@ import android.app.AlertDialog;
 import android.app.ListActivity;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorFilter;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.PixelFormat;
+import android.graphics.Rect;
+import android.graphics.RectF;
+import android.graphics.Shader;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
+import android.widget.LinearLayout;
 import android.widget.ListView;
+import android.widget.SeekBar;
 import android.widget.TextView;
 
 import java.util.ArrayList;
@@ -51,6 +64,7 @@ public class SettingsActivity extends ListActivity {
             rows.add("Grid: " + layout.cols + " x " + layout.rows);
             rows.add("Show app labels: " + (layout.labels ? "ON" : "OFF"));
             rows.add("HUD monochrome icons: " + (Core.hudIcons(this) ? "ON" : "OFF"));
+            rows.add("Accent hue: " + Math.round(Core.hue(this)) + "\u00B0");
             rows.add("Emulator folder: " + count("emu") + " apps");
             rows.add("Software folder: " + count("soft") + " apps");
             rows.add("Edit emulator folder");
@@ -107,21 +121,24 @@ public class SettingsActivity extends ListActivity {
                 Core.invalidate();
                 rebuild();
                 break;
-            case 5:
+            case 3:
+                showHuePicker();
+                break;
+            case 6:
                 mode = FOLDER_PICK;
                 folderId = "emu";
                 rebuild();
                 break;
-            case 6:
+            case 7:
                 mode = FOLDER_PICK;
                 folderId = "soft";
                 rebuild();
                 break;
-            case 7:
+            case 8:
                 Core.invalidate();
                 rebuild();
                 break;
-            case 8:
+            case 9:
                 new AlertDialog.Builder(this)
                         .setTitle("Reset layout?")
                         .setMessage("Home screen and folders will return to defaults.")
@@ -139,6 +156,127 @@ public class SettingsActivity extends ListActivity {
                 break;
             default:
                 break;
+        }
+    }
+
+    /** Spectrum slider: drag to shift the entire HUD palette live. */
+    private void showHuePicker() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(48, 32, 48, 16);
+        box.setBackgroundColor(Color.parseColor("#061820"));
+
+        final TextView label = new TextView(this);
+        label.setTextColor(Color.parseColor("#B8F7FF"));
+        label.setTextSize(16);
+        box.addView(label);
+
+        View swatch = new View(this);
+        LinearLayout.LayoutParams swatchLp =
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 26);
+        swatchLp.topMargin = 18;
+        swatchLp.bottomMargin = 18;
+        swatch.setLayoutParams(swatchLp);
+        box.addView(swatch);
+
+        final SeekBar bar = new SeekBar(this);
+        bar.setMax(359);
+        bar.setProgress(Math.round(Core.hue(this)));
+        box.addView(bar);
+
+        final Runnable apply = new Runnable() {
+            @Override
+            public void run() {
+                float h = bar.getProgress();
+                Core.setHue(SettingsActivity.this, h);
+                Core.Palette p = Core.palette(SettingsActivity.this);
+                label.setText("Hue " + Math.round(h) + "\u00B0   ACCENT #"
+                        + String.format("%06X", p.accent & 0xFFFFFF));
+                swatch.setBackground(new SpectraDrawable(h));
+            }
+        };
+
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                apply.run();
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {
+            }
+        });
+
+        apply.run();
+        new AlertDialog.Builder(this)
+                .setTitle("Accent colour")
+                .setView(box)
+                .setPositiveButton("Apply", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        Core.setHue(SettingsActivity.this, bar.getProgress());
+                        rebuild();
+                    }
+                })
+                .setNeutralButton("Reset", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        Core.setHue(SettingsActivity.this, Core.DEFAULT_HUE);
+                        rebuild();
+                    }
+                })
+                .setNegativeButton("Cancel", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        rebuild();
+                    }
+                })
+                .show();
+    }
+
+    /** Full hue wheel gradient used as the live preview strip. */
+    private static class SpectraDrawable extends Drawable {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final float hue;
+
+        SpectraDrawable(float hue) {
+            this.hue = hue;
+            int[] colors = new int[7];
+            for (int i = 0; i <= 6; i++) {
+                float h = i * 60f;
+                colors[i] = Color.HSVToColor(new float[]{h, 0.62f, 1f});
+            }
+            paint.setShader(new LinearGradient(0, 0, 1080, 0, colors, null,
+                    Shader.TileMode.CLAMP));
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            Rect b = getBounds();
+            canvas.drawRect(b, paint);
+            Paint mark = new Paint(Paint.ANTI_ALIAS_FLAG);
+            mark.setStyle(Paint.Style.STROKE);
+            mark.setStrokeWidth(4f);
+            mark.setColor(Color.WHITE);
+            float x = b.left + b.width() * (hue / 360f);
+            canvas.drawRect(new RectF(x - 8, b.top, x + 8, b.bottom), mark);
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+        }
+
+        @Override
+        public void setColorFilter(ColorFilter colorFilter) {
+        }
+
+        @Override
+        public int getOpacity() {
+            return PixelFormat.OPAQUE;
         }
     }
 

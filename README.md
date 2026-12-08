@@ -92,6 +92,17 @@ corner brackets, side tick scales, telemetry captions and a glowing 24-hour
 clock. All elements scale from a 1920×1080 design space, so the interface
 remains proportional on other 16:9 panels.
 
+### Accent colour
+
+The whole deck is driven by a single hue. Settings → `Accent hue` opens a
+spectrum slider; dragging it shifts every derived colour — HUD strokes, clock
+halo, horizon glow, card borders, warm counter-accent, secondary text, the
+background gradient and the monochrome app icons — so the interface stays
+coherent at any hue.
+
+The value is stored as a float (degrees, 0–359), defaults to 190° and can be
+reset from the picker.
+
 ### Icon treatment
 
 Every installed application is rendered with two layers: a shared cut-corner HUD

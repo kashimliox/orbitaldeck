@@ -45,10 +45,10 @@ public class HomeView extends View {
         void showEmptyMenu(int page, int index, boolean dock);
     }
 
-    private static final int CYAN = 0xFF63E7FF;
-    private static final int PALE = 0xFFB8F7FF;
-    private static final int AMBER = 0xFFFF9B4A;
-    private static final int MUTED = 0xFF5A7C88;
+    private int CYAN = 0xFF63E7FF;
+    private int PALE = 0xFFB8F7FF;
+    private int AMBER = 0xFFFF9B4A;
+    private int MUTED = 0xFF5A7C88;
 
     private final Host host;
     private Core.Layout layout;
@@ -156,9 +156,27 @@ public class HomeView extends View {
 
     public void reload(Core.Layout l) {
         this.layout = l;
+        applyPalette();
         if (page >= l.pages.size()) page = Math.max(0, l.pages.size() - 1);
         buildGeometry();
         invalidate();
+    }
+
+    /** Re-read the hue from settings and rebuild every derived colour. */
+    public void applyPalette() {
+        Core.Palette p = Core.palette(getContext());
+        CYAN = p.accent;
+        PALE = p.accentSoft;
+        AMBER = p.secondary;
+        MUTED = p.muted;
+        // colour-keyed decor is regenerated below; cached layers must be dropped
+        clockGlowBmp = null;
+        clockGlowKey = "";
+        if (w > 0 && h > 0) {
+            background = buildBackground(w, h);
+            setBackground(new android.graphics.drawable.BitmapDrawable(getResources(), background));
+            buildAnimationAssets();
+        }
     }
 
     public void refreshClock() {
@@ -204,14 +222,14 @@ public class HomeView extends View {
         Canvas gc = new Canvas(glowBmp);
         Paint gp = new Paint();
         gp.setShader(new RadialGradient(gw * 0.5f, gh, gh * 1.05f,
-                new int[]{0x552A9FB5, 0x22123F4C, 0x00000000},
+                new int[]{withAlpha(Core.palette(getContext()).glow, 0.33f), withAlpha(Core.palette(getContext()).glow, 0.13f), 0x00000000},
                 new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
         gc.drawRect(0, 0, gw, gh, gp);
 
         // moving scan band shader (kept static; canvas translate moves it)
         float band = 190 * s;
         sweepShader = new LinearGradient(0, 0, 0, band,
-                new int[]{0x00000000, 0x1A63E7FF, 0x3363E7FF, 0x00000000},
+                new int[]{0x00000000, withAlpha(CYAN, 0.10f), withAlpha(CYAN, 0.20f), 0x00000000},
                 new float[]{0f, 0.35f, 0.55f, 1f}, Shader.TileMode.CLAMP);
         sweepPaint.setShader(sweepShader);
 
@@ -283,6 +301,13 @@ public class HomeView extends View {
         return (a << 24) | (color & 0x00FFFFFF);
     }
 
+    private static int darken(int color, float k) {
+        int r = (int) (((color >> 16) & 0xFF) * k);
+        int g = (int) (((color >> 8) & 0xFF) * k);
+        int b = (int) ((color & 0xFF) * k);
+        return 0xFF000000 | (r << 16) | (g << 8) | b;
+    }
+
     // ---------------- drawing ----------------
 
     private Bitmap buildBackground(int w, int h) {
@@ -291,12 +316,12 @@ public class HomeView extends View {
         Paint p = new Paint();
 
         p.setShader(new LinearGradient(0, 0, 0, h,
-                new int[]{0xFF02090F, 0xFF061822, 0xFF020B11, 0xFF010507},
+                new int[]{darken(Core.palette(getContext()).panelTop, 0.55f), Core.palette(getContext()).panelMid, darken(Core.palette(getContext()).panelMid, 0.6f), darken(Core.palette(getContext()).panelTop, 0.7f)},
                 new float[]{0f, 0.5f, 0.85f, 1f}, Shader.TileMode.CLAMP));
         c.drawRect(0, 0, w, h, p);
 
         p.setShader(new RadialGradient(w * 0.5f, h * 1.22f, h * 0.95f,
-                new int[]{0x38096B80, 0x16082E3C, 0x00020609},
+                new int[]{Core.withAlpha(Core.palette(getContext()).glow, 0.34f), Core.withAlpha(Core.palette(getContext()).glow, 0.12f), 0x00000000},
                 new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
         c.drawRect(0, 0, w, h, p);
 
@@ -308,7 +333,7 @@ public class HomeView extends View {
         c.drawOval(planet, rim);
         rim.setStyle(Paint.Style.STROKE);
         rim.setStrokeWidth(Math.max(1.2f, 2.4f * s));
-        rim.setColor(0x7763E7FF);
+        rim.setColor(withAlpha(CYAN, 0.47f));
         c.drawOval(planet, rim);
 
         Random rnd = new Random(20261207L);
@@ -320,7 +345,7 @@ public class HomeView extends View {
             c.drawCircle(x, y, Math.max(0.6f, rnd.nextFloat() * 1.6f), p);
         }
 
-        p.setColor(0x0A63E7FF);
+        p.setColor(withAlpha(CYAN, 0.04f));
         p.setStrokeWidth(Math.max(1f, s));
         for (float x = 0; x < w; x += 48 * s) c.drawLine(x, 0, x, h, p);
         for (float y = 0; y < h; y += 48 * s) c.drawLine(0, y, w, y, p);
@@ -331,12 +356,12 @@ public class HomeView extends View {
         c.drawRect(0, 0, w, h, p);
         p.setShader(null);
 
-        p.setColor(0x08B8F7FF);
+        p.setColor(withAlpha(PALE, 0.03f));
         for (float y = 0; y < h; y += 4 * s) c.drawLine(0, y, w, y, p);
 
         Paint f = new Paint(Paint.ANTI_ALIAS_FLAG);
         f.setStyle(Paint.Style.STROKE);
-        f.setColor(0x9663E7FF);
+        f.setColor(withAlpha(CYAN, 0.59f));
         f.setStrokeWidth(Math.max(1.5f, 3 * s));
         float m = 56 * s, arm = 88 * s;
         Path path = new Path();
@@ -358,9 +383,9 @@ public class HomeView extends View {
         for (int i = 0; i < 14; i++) {
             float y = (300 + i * 34) * s;
             float len = (i % 4 == 0 ? 26 : 12) * s;
-            f.setColor(0x6E63E7FF);
+            f.setColor(withAlpha(CYAN, 0.43f));
             c.drawLine(m + 18 * s, y, m + 18 * s + len, y, f);
-            f.setColor(0x8CFF9B4A);
+            f.setColor(withAlpha(AMBER, 0.55f));
             c.drawLine(w - m - 18 * s - len, y + 60 * s, w - m - 18 * s, y + 60 * s, f);
         }
         return bmp;
@@ -469,9 +494,9 @@ public class HomeView extends View {
         p.setStyle(Paint.Style.STROKE);
         p.setPathEffect(null);
         p.setStrokeWidth(Math.max(1f, (3.4f - 2.2f * k) * s));
-        p.setColor(withAlpha(0xFF63E7FF, 0.55f * (1f - k)));
+        p.setColor(withAlpha(CYAN, 0.55f * (1f - k)));
         c.drawCircle(cx, cy, (160 + 420 * k) * s, p);
-        p.setColor(withAlpha(0xFFB8F7FF, 0.30f * (1f - k)));
+        p.setColor(withAlpha(PALE, 0.30f * (1f - k)));
         c.drawCircle(cx, cy, (120 + 520 * k) * s, p);
     }
 
@@ -481,16 +506,16 @@ public class HomeView extends View {
         p.setStyle(Paint.Style.STROKE);
         p.setPathEffect(null);
         p.setStrokeWidth(Math.max(1f, 1.4f * s));
-        p.setColor(0x1A63E7FF);
+        p.setColor(withAlpha(CYAN, 0.10f));
         c.drawCircle(cx, cy, 262 * s, p);
-        p.setColor(0x1163E7FF);
+        p.setColor(withAlpha(CYAN, 0.07f));
         c.drawCircle(cx, cy, 366 * s, p);
 
         c.save();
         c.rotate((t * 10f) % 360f, cx, cy);
         p.setPathEffect(dashRing);
         p.setStrokeWidth(Math.max(1.4f, 2f * s));
-        p.setColor(0x3D63E7FF);
+        p.setColor(withAlpha(CYAN, 0.24f));
         c.drawCircle(cx, cy, 312 * s, p);
         c.restore();
 
@@ -498,7 +523,7 @@ public class HomeView extends View {
         c.rotate((t * 26f) % 360f, cx, cy);
         p.setPathEffect(null);
         p.setStrokeWidth(Math.max(1.2f, 1.8f * s));
-        p.setColor(0x44FF9B4A);
+        p.setColor(withAlpha(AMBER, 0.27f));
         c.drawLine(cx, cy, cx + 300 * s, cy, p);
         c.restore();
         p.setPathEffect(null);
@@ -535,9 +560,9 @@ public class HomeView extends View {
         for (int i = 0; i < 14; i++) {
             float y = 300 * s + ((i * 30 * s + t * 22 * s) % span);
             float len = (i % 3 == 0 ? 22 : 10) * s;
-            p.setColor(0x66FF9B4A);
+            p.setColor(withAlpha(AMBER, 0.40f));
             c.drawLine(w - 84 * s, y, w - 84 * s + len, y, p);
-            p.setColor(0x5563E7FF);
+            p.setColor(withAlpha(CYAN, 0.33f));
             c.drawLine(84 * s, y + 20 * s, 84 * s + len, y + 20 * s, p);
         }
     }
@@ -632,8 +657,8 @@ public class HomeView extends View {
             stroke.setStyle(Paint.Style.STROKE);
             stroke.setPathEffect(null);
             stroke.setStrokeWidth(Math.max(1.4f, 2.2f * s));
-            int strokeColor = isPressed ? 0xFFB8F7FF
-                    : (slot == null || slot.isEmpty() ? 0x2263E7FF : 0x9E63E7FF);
+            int strokeColor = isPressed ? PALE
+                    : (slot == null || slot.isEmpty() ? withAlpha(CYAN, 0.13f) : withAlpha(CYAN, 0.62f));
             stroke.setColor(withAlpha(strokeColor, appear));
             c.drawPath(path, stroke);
 
@@ -688,12 +713,12 @@ public class HomeView extends View {
         p.setPathEffect(null);
 
         p.setStrokeWidth(Math.max(3.5f, 7 * s));
-        p.setColor(0x2E63E7FF);
+        p.setColor(withAlpha(CYAN, 0.18f));
         c.drawPath(segPath, p);
         c.drawPath(segPath2, p);
 
         p.setStrokeWidth(Math.max(1.6f, 2.4f * s));
-        p.setColor(0xCCB8F7FF);
+        p.setColor(withAlpha(PALE, 0.80f));
         c.drawPath(segPath, p);
         c.drawPath(segPath2, p);
     }
@@ -711,7 +736,7 @@ public class HomeView extends View {
         try {
             Bitmap bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888);
             Canvas gc = new Canvas(bmp);
-            p.setColor(0xFF63E7FF);
+            p.setColor(CYAN);
             p.setMaskFilter(new BlurMaskFilter(9 * s, BlurMaskFilter.Blur.NORMAL));
             gc.drawText(clock, 30 * s, 160 * s, p);
             clockGlowBmp = bmp;
@@ -730,7 +755,7 @@ public class HomeView extends View {
             c.drawCircle(r.centerX(), r.centerY(), 30 * s, fill);
             stroke.setStyle(Paint.Style.STROKE);
             stroke.setStrokeWidth(Math.max(1.2f, 2 * s));
-            stroke.setColor(empty ? 0x3363E7FF : 0x8A63E7FF);
+            stroke.setColor(empty ? withAlpha(CYAN, 0.20f) : withAlpha(CYAN, 0.54f));
             c.drawCircle(r.centerX(), r.centerY(), 30 * s, stroke);
             if (!empty) {
                 drawSlotIcon(c, slot, r.centerX() - 21 * s, r.centerY() - 21 * s, 42 * s);
@@ -744,11 +769,11 @@ public class HomeView extends View {
         for (int i = 0; i < dotRects.size(); i++) {
             boolean active = i == page;
             if (active) {
-                fill.setColor(0x3363E7FF);
+                fill.setColor(withAlpha(CYAN, 0.20f));
                 c.drawCircle(dotRects.get(i).centerX(), dotRects.get(i).centerY(),
                         (9f + 3f * pulse) * s, fill);
             }
-            fill.setColor(active ? CYAN : 0x5563E7FF);
+            fill.setColor(active ? CYAN : withAlpha(CYAN, 0.33f));
             float radius = active ? (4.6f + 1.1f * pulse) * s : 4 * s;
             c.drawCircle(dotRects.get(i).centerX(), dotRects.get(i).centerY(), radius, fill);
         }
@@ -767,7 +792,7 @@ public class HomeView extends View {
         stroke.setStyle(Paint.Style.STROKE);
         stroke.setPathEffect(null);
         stroke.setStrokeWidth(Math.max(1f, 1.3f * s));
-        stroke.setColor(withAlpha(0x7A63E7FF, alpha));
+        stroke.setColor(withAlpha(CYAN, 0.48f * alpha));
         c.drawPath(plate, stroke);
     }
 
@@ -802,7 +827,7 @@ public class HomeView extends View {
         p.setStrokeWidth(Math.max(1.4f, size * 0.07f));
         p.setStrokeCap(Paint.Cap.ROUND);
         // keep whatever alpha the caller set on the paint
-        p.setColor((p.getColor() & 0xFF000000) | 0x00DBF7FF);
+        p.setColor((p.getColor() & 0xFF000000) | (PALE & 0x00FFFFFF));
         float h = size / 2f;
         if (kind == 3) {
             Path f = new Path();

@@ -75,9 +75,10 @@ public final class Core {
         return hudIcons(c) ? iconMono(c, pkg, sizePx) : icon(c, pkg, sizePx);
     }
 
-    /** Real icon converted to a monochrome cyan glyph, cached per package and size. */
+    /** Real icon converted to a monochrome glyph tinted with the current accent. */
     public static Bitmap iconMono(Context c, String pkg, int sizePx) {
-        String key = "m:" + pkg + "@" + sizePx;
+        Palette pal = palette(c);
+        String key = "m:" + pkg + "@" + sizePx + "#" + Math.round(pal.hue);
         Bitmap cached = monoIcons.get(key);
         if (cached != null) return cached;
         Bitmap src = icon(c, pkg, sizePx);
@@ -88,14 +89,19 @@ public final class Core {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         ColorMatrix cm = new ColorMatrix();
         cm.setSaturation(0f);
-        // map luminance into the HUD cyan ramp, keeping the source alpha
-        ColorMatrix tint = new ColorMatrix(new float[]{
-                0.26f, 0.26f, 0.26f, 0f, 26f,
-                0.56f, 0.56f, 0.56f, 0f, 62f,
-                0.66f, 0.66f, 0.66f, 0f, 78f,
+        ColorMatrix tint = new ColorMatrix();
+        tint.setScale(((pal.accent >> 16) & 0xFF) / 255f,
+                ((pal.accent >> 8) & 0xFF) / 255f,
+                (pal.accent & 0xFF) / 255f, 1f);
+        cm.postConcat(tint);
+        // lift the blacks slightly so the glyph stays readable on the dark panel
+        ColorMatrix lift = new ColorMatrix(new float[]{
+                1f, 0f, 0f, 0f, 8f,
+                0f, 1f, 0f, 0f, 14f,
+                0f, 0f, 1f, 0f, 18f,
                 0f, 0f, 0f, 0.96f, 0f
         });
-        cm.postConcat(tint);
+        cm.postConcat(lift);
         p.setColorFilter(new ColorMatrixColorFilter(cm));
         canvas.drawBitmap(src, 0, 0, p);
         monoIcons.put(key, out);
@@ -183,6 +189,75 @@ public final class Core {
         };
         for (String h : hints) if (p.contains(h)) return true;
         return p.equals("is.xyz.omw_nightly") || p.equals("is.xyz.vcmi");
+    }
+
+    // ---------------- theme palette ----------------
+
+    public static final int DEFAULT_HUE = 190; // cyan
+
+    public static float hue(Context c) {
+        return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getFloat("hue", DEFAULT_HUE);
+    }
+
+    public static void setHue(Context c, float h) {
+        float v = ((h % 360f) + 360f) % 360f;
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putFloat("hue", v).apply();
+        monoIcons.clear();   // the tinted icon cache depends on the accent colour
+    }
+
+    /** Colours derived from a single hue so the whole deck shifts together. */
+    public static class Palette {
+        public final float hue;
+        public final int accent;      // primary HUD stroke / bright text
+        public final int accentSoft;  // pale highlight
+        public final int secondary;   // warm counter-accent
+        public final int muted;       // secondary text
+        public final int glow;        // horizon / halo tint
+        public final int panelTop;    // background gradient top
+        public final int panelMid;    // background gradient middle
+
+        Palette(float hue) {
+            this.hue = hue;
+            this.accent = hsv(hue, 0.62f, 1.00f);
+            this.accentSoft = hsv(hue, 0.22f, 1.00f);
+            this.secondary = hsv((hue + 42f) % 360f, 0.72f, 1.00f);
+            this.muted = hsv(hue, 0.32f, 0.52f);
+            this.glow = hsv(hue, 0.78f, 0.62f);
+            this.panelTop = hsv(hue, 0.62f, 0.06f);
+            this.panelMid = hsv(hue, 0.68f, 0.16f);
+        }
+
+        public int accentAlpha(float a) {
+            return withAlpha(accent, a);
+        }
+
+        public int secondaryAlpha(float a) {
+            return withAlpha(secondary, a);
+        }
+    }
+
+    private static final java.util.Map<Float, Palette> paletteCache = new HashMap<>();
+
+    public static Palette palette(Context c) {
+        float h = hue(c);
+        Palette p = paletteCache.get(h);
+        if (p == null) {
+            p = new Palette(h);
+            paletteCache.put(h, p);
+        }
+        return p;
+    }
+
+    public static int withAlpha(int color, float a) {
+        int alpha = (int) (Math.max(0f, Math.min(1f, a)) * 255f);
+        return (alpha << 24) | (color & 0x00FFFFFF);
+    }
+
+    private static int hsv(float h, float s, float v) {
+        int c = android.graphics.Color.HSVToColor(new float[]{h, s, v});
+        return 0xFF000000 | (c & 0x00FFFFFF);
     }
 
     // ---------------- layout model ----------------
